@@ -11,7 +11,16 @@ const sniglet = Sniglet({
 
 export const metadata: Metadata = {
   title: "Palette Kitchen",
-  description: "영상 속 레시피를 간편하게 모아보는 나만의 키친",
+  description: "저장만 하던 레시피가 오늘 저녁이 돼요",
+  openGraph: {
+    title: "Palette Kitchen",
+    description: "저장만 하던 레시피가 오늘 저녁이 돼요",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Palette Kitchen",
+    description: "저장만 하던 레시피가 오늘 저녁이 돼요",
+  },
 };
 
 export const viewport: Viewport = {
