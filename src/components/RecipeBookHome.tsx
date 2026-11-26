@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
@@ -9,12 +16,45 @@ import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Folder, Recipe } from "@/types/recipe";
 
+type HomeTab = "cookbooks" | "all";
+
+const HOME_TAB_STORAGE_KEY = "palette-kitchen:home-tab";
+const HOME_TAB_CHANGE_EVENT = "palette-kitchen:home-tab-change";
+
+function subscribeHomeTab(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(HOME_TAB_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(HOME_TAB_CHANGE_EVENT, callback);
+  };
+}
+
+function getHomeTabSnapshot(): HomeTab {
+  try {
+    const stored = window.localStorage.getItem(HOME_TAB_STORAGE_KEY);
+    return stored === "all" ? "all" : "cookbooks";
+  } catch {
+    return "cookbooks";
+  }
+}
+
+function getHomeTabServerSnapshot(): HomeTab {
+  return "cookbooks";
+}
+
 function normalizeSearchText(text: string): string {
   return text.replace(/\s+/g, "").toLowerCase();
 }
 
 export function RecipeBookHome() {
   const { user, isReady } = useAuth();
+  const activeTab = useSyncExternalStore(
+    subscribeHomeTab,
+    getHomeTabSnapshot,
+    getHomeTabServerSnapshot,
+  );
+
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
@@ -80,7 +120,10 @@ export function RecipeBookHome() {
     return map;
   }, [visibleRecipes]);
 
-  const latestOverallRecipe = visibleRecipes[0] ?? null;
+  const uncategorizedRecipes = useMemo(
+    () => visibleRecipes.filter((recipe) => !recipe.folder_id),
+    [visibleRecipes],
+  );
 
   const normalizedQuery = useMemo(
     () => normalizeSearchText(searchQuery),
@@ -119,6 +162,18 @@ export function RecipeBookHome() {
     searchInputRef.current?.blur();
   }
 
+  function handleSelectTab(nextTab: HomeTab) {
+    try {
+      window.localStorage.setItem(HOME_TAB_STORAGE_KEY, nextTab);
+    } catch {
+      // Ignore storage errors
+    }
+    window.dispatchEvent(new Event(HOME_TAB_CHANGE_EVENT));
+    if (isSearching) {
+      handleCancelSearch();
+    }
+  }
+
   async function handleCreateFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newFolderName.trim();
@@ -148,6 +203,41 @@ export function RecipeBookHome() {
         <h1 className="font-logo text-[30px] leading-tight font-extrabold tracking-tight text-tomato">
           Palette Kitchen
         </h1>
+
+        <nav
+          aria-label="홈 탭"
+          className="mt-4 flex items-center gap-6 border-b border-line"
+        >
+          <button
+            type="button"
+            onClick={() => handleSelectTab("cookbooks")}
+            className={`relative pb-2.5 text-[15px] transition-colors ${
+              activeTab === "cookbooks"
+                ? "font-bold text-foreground"
+                : "font-medium text-muted"
+            }`}
+          >
+            레시피북
+            {activeTab === "cookbooks" && (
+              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-tomato" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab("all")}
+            className={`relative pb-2.5 text-[15px] transition-colors ${
+              activeTab === "all"
+                ? "font-bold text-foreground"
+                : "font-medium text-muted"
+            }`}
+          >
+            전체
+            {activeTab === "all" && (
+              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-tomato" />
+            )}
+          </button>
+        </nav>
 
         <div className="mt-4 flex items-center gap-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-placeholder px-3.5 py-2.5 transition-colors focus-within:border-line focus-within:bg-background">
@@ -206,9 +296,15 @@ export function RecipeBookHome() {
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
             {Array.from({ length: 4 }).map((_, index) => (
               <div key={index} className="flex flex-col">
-                <div className="aspect-square w-full animate-pulse rounded-2xl bg-placeholder" />
+                <div
+                  className={`${
+                    activeTab === "all" ? "aspect-[4/3] rounded-xl" : "aspect-square rounded-2xl"
+                  } w-full animate-pulse bg-placeholder`}
+                />
                 <div className="mt-2.5 h-4 w-2/3 animate-pulse rounded bg-placeholder" />
-                <div className="mt-1.5 h-3 w-1/3 animate-pulse rounded bg-placeholder" />
+                {activeTab === "cookbooks" && (
+                  <div className="mt-1.5 h-3 w-1/3 animate-pulse rounded bg-placeholder" />
+                )}
               </div>
             ))}
           </div>
@@ -222,6 +318,36 @@ export function RecipeBookHome() {
           ) : (
             <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
               {searchResults.map((recipe) => (
+                <Link
+                  key={recipe.id}
+                  href={`/recipe/${recipe.id}`}
+                  className="group flex min-w-0 flex-col"
+                >
+                  <RecipeCover
+                    recipe={recipe}
+                    aspectClassName="aspect-[4/3]"
+                    roundedClassName="rounded-xl"
+                  />
+                  <p className="mt-2 line-clamp-2 break-words text-sm font-medium leading-snug text-foreground">
+                    {recipe.name}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          )
+        ) : activeTab === "all" ? (
+          visibleRecipes.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
+              <p className="text-[15px] font-medium text-foreground">
+                저장한 레시피가 아직 없어요
+              </p>
+              <p className="mt-1.5 text-sm text-muted">
+                + 버튼을 눌러 링크를 넣어 보세요
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
+              {visibleRecipes.map((recipe) => (
                 <Link
                   key={recipe.id}
                   href={`/recipe/${recipe.id}`}
@@ -271,15 +397,20 @@ export function RecipeBookHome() {
                 </p>
               </button>
 
-              <Link href="/folder/all" className="group flex min-w-0 flex-col">
-                <RecipeCover recipe={latestOverallRecipe} />
-                <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
-                  전체
-                </p>
-                <p className="mt-0.5 text-xs text-muted">
-                  레시피 {visibleRecipes.length}개
-                </p>
-              </Link>
+              {uncategorizedRecipes.length > 0 && (
+                <Link
+                  href="/folder/none"
+                  className="group flex min-w-0 flex-col"
+                >
+                  <RecipeCover recipe={uncategorizedRecipes[0]} />
+                  <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
+                    폴더 없음
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    레시피 {uncategorizedRecipes.length}개
+                  </p>
+                </Link>
+              )}
 
               {visibleFolders.map((folder) => {
                 const stats = folderStats.get(folder.id);

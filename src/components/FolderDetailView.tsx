@@ -20,7 +20,7 @@ export function FolderDetailView() {
   const router = useRouter();
   const { user, isReady } = useAuth();
   const folderParam = typeof params?.id === "string" ? params.id : "";
-  const isAllFolder = folderParam === "all";
+  const isNoneFolder = folderParam === "none";
 
   const [folder, setFolder] = useState<Folder | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -38,6 +38,11 @@ export function FolderDetailView() {
   const currentKey = user && folderParam ? `${user.id}:${folderParam}` : null;
 
   useEffect(() => {
+    if (folderParam === "all") {
+      router.replace("/");
+      return;
+    }
+
     if (!isReady || !user || !folderParam) {
       return;
     }
@@ -45,7 +50,7 @@ export function FolderDetailView() {
     let active = true;
     const key = `${user.id}:${folderParam}`;
 
-    const folderPromise = isAllFolder
+    const folderPromise = isNoneFolder
       ? Promise.resolve<Folder | null>(null)
       : fetchFolderById(folderParam, user.id);
 
@@ -72,7 +77,7 @@ export function FolderDetailView() {
     return () => {
       active = false;
     };
-  }, [isReady, user, folderParam, isAllFolder]);
+  }, [isReady, user, folderParam, isNoneFolder, router]);
 
   const isLoading =
     !isReady || (currentKey !== null && loadedKey !== currentKey);
@@ -87,13 +92,13 @@ export function FolderDetailView() {
   );
 
   const folderRecipes = useMemo(() => {
-    if (isAllFolder) {
-      return allUserRecipes;
+    if (isNoneFolder) {
+      return allUserRecipes.filter((recipe) => !recipe.folder_id);
     }
     return allUserRecipes.filter((recipe) => recipe.folder_id === folderParam);
-  }, [allUserRecipes, isAllFolder, folderParam]);
+  }, [allUserRecipes, isNoneFolder, folderParam]);
 
-  const title = isAllFolder ? "전체" : (folder?.name ?? "");
+  const title = isNoneFolder ? "폴더 없음" : (folder?.name ?? "");
 
   function handleOpenRename() {
     setIsMenuOpen(false);
@@ -177,7 +182,7 @@ export function FolderDetailView() {
             </svg>
           </Link>
 
-          {!isAllFolder && !isLoading && folder && (
+          {!isNoneFolder && !isLoading && folder && (
             <button
               type="button"
               onClick={() => setIsMenuOpen(true)}
@@ -272,7 +277,7 @@ export function FolderDetailView() {
         isOpen={isImportOpen}
         existingRecipes={allUserRecipes}
         folders={visibleFolders}
-        defaultFolderId={isAllFolder ? null : folderParam}
+        defaultFolderId={isNoneFolder ? null : folderParam}
         onClose={() => setIsImportOpen(false)}
         onSaved={(saved) => {
           setRecipes((prev) => [...[...saved].reverse(), ...prev]);

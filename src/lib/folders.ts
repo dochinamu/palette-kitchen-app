@@ -31,10 +31,17 @@ export async function fetchUserFolderRows(userId: string): Promise<Folder[]> {
   );
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function fetchFolderById(
   folderId: string,
   userId: string,
 ): Promise<Folder | null> {
+  if (!UUID_PATTERN.test(folderId)) {
+    return null;
+  }
+
   const supabase = getSupabaseClient();
   if (!supabase) {
     return null;
