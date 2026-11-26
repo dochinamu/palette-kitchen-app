@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { AnonymousAuthProvider } from "@/components/AnonymousAuthProvider";
+import { NavigationHistoryTracker } from "@/components/NavigationHistoryTracker";
 import { fredoka } from "./fonts";
 import "./globals.css";
 
@@ -35,6 +37,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-full bg-background text-foreground antialiased">
+        <Suspense fallback={null}>
+          <NavigationHistoryTracker />
+        </Suspense>
         <AnonymousAuthProvider>
           <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background">
             {children}

@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
+import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
 import {
   deleteUserRecipe,
@@ -103,6 +104,11 @@ export function RecipeDetailView() {
   const isLoading =
     !isReady || (currentKey !== null && loadedKey !== currentKey);
 
+  function handleBack() {
+    const fallbackUrl = recipe?.folder_id ? `/folder/${recipe.folder_id}` : "/";
+    navigateBackOrFallback(router, fallbackUrl);
+  }
+
   function handleToggleIngredient(index: number) {
     setCheckedIngredients((prev) => {
       const next = new Set(prev);
@@ -198,8 +204,9 @@ export function RecipeDetailView() {
     return (
       <div className="flex flex-1 flex-col bg-background">
         <header className="sticky top-0 z-20 flex h-[52px] items-center justify-between border-b border-line bg-background px-4">
-          <Link
-            href="/"
+          <button
+            type="button"
+            onClick={handleBack}
             aria-label="뒤로 가기"
             className="flex h-9 w-9 items-center justify-center rounded-full text-foreground"
           >
@@ -218,7 +225,7 @@ export function RecipeDetailView() {
                 strokeLinejoin="round"
               />
             </svg>
-          </Link>
+          </button>
           <div className="h-7 w-14 animate-pulse rounded-full bg-placeholder" />
         </header>
         <div className="aspect-video w-full animate-pulse bg-placeholder" />
@@ -234,8 +241,9 @@ export function RecipeDetailView() {
     return (
       <div className="flex flex-1 flex-col bg-background">
         <header className="sticky top-0 z-20 flex h-[52px] items-center justify-between border-b border-line bg-background px-4">
-          <Link
-            href="/"
+          <button
+            type="button"
+            onClick={handleBack}
             aria-label="뒤로 가기"
             className="flex h-9 w-9 items-center justify-center rounded-full text-foreground"
           >
@@ -254,7 +262,7 @@ export function RecipeDetailView() {
                 strokeLinejoin="round"
               />
             </svg>
-          </Link>
+          </button>
         </header>
         <main className="flex flex-1 items-center justify-center px-5 pb-20 text-center">
           <p className="text-[15px] font-medium text-foreground">
@@ -279,8 +287,9 @@ export function RecipeDetailView() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <header className="sticky top-0 z-20 flex h-[52px] items-center justify-between border-b border-line bg-background px-4">
-        <Link
-          href="/"
+        <button
+          type="button"
+          onClick={handleBack}
           aria-label="뒤로 가기"
           className="flex h-9 w-9 items-center justify-center rounded-full text-foreground"
         >
@@ -299,7 +308,7 @@ export function RecipeDetailView() {
               strokeLinejoin="round"
             />
           </svg>
-        </Link>
+        </button>
 
         <Link
           href={`/recipe/${recipe.id}/edit`}

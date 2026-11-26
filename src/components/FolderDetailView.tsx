@@ -13,6 +13,7 @@ import {
   fetchUserFolderRows,
   renameUserFolder,
 } from "@/lib/folders";
+import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Folder, Recipe } from "@/types/recipe";
 
@@ -161,8 +162,9 @@ export function FolderDetailView() {
     <div className="relative flex flex-1 flex-col bg-background">
       <header className="px-5 pt-4 pb-5">
         <div className="flex items-center justify-between">
-          <Link
-            href="/"
+          <button
+            type="button"
+            onClick={() => navigateBackOrFallback(router, "/")}
             aria-label="뒤로 가기"
             className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background text-foreground"
           >
@@ -181,7 +183,7 @@ export function FolderDetailView() {
                 strokeLinejoin="round"
               />
             </svg>
-          </Link>
+          </button>
 
           {!isNoneFolder && !isLoading && folder && (
             <button

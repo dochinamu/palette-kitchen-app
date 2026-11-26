@@ -23,6 +23,64 @@ type HomeTab = "cookbooks" | "all";
 
 const HOME_TAB_STORAGE_KEY = "palette-kitchen:home-tab";
 const HOME_TAB_CHANGE_EVENT = "palette-kitchen:home-tab-change";
+const HOME_SEARCH_STORAGE_KEY = "palette-kitchen:home-search";
+const HOME_SEARCH_CHANGE_EVENT = "palette-kitchen:home-search-change";
+
+interface HomeSearchState {
+  isSearching: boolean;
+  query: string;
+}
+
+const DEFAULT_HOME_SEARCH: HomeSearchState = { isSearching: false, query: "" };
+let cachedSearchRaw: string | null = null;
+let cachedSearchState: HomeSearchState = DEFAULT_HOME_SEARCH;
+
+function subscribeHomeSearch(callback: () => void) {
+  window.addEventListener(HOME_SEARCH_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener(HOME_SEARCH_CHANGE_EVENT, callback);
+  };
+}
+
+function getHomeSearchSnapshot(): HomeSearchState {
+  try {
+    const raw = window.sessionStorage.getItem(HOME_SEARCH_STORAGE_KEY);
+    if (!raw) {
+      cachedSearchRaw = null;
+      cachedSearchState = DEFAULT_HOME_SEARCH;
+      return DEFAULT_HOME_SEARCH;
+    }
+    if (raw === cachedSearchRaw) {
+      return cachedSearchState;
+    }
+    const parsed = JSON.parse(raw) as Partial<HomeSearchState>;
+    cachedSearchRaw = raw;
+    cachedSearchState = {
+      isSearching: Boolean(parsed.isSearching),
+      query: typeof parsed.query === "string" ? parsed.query : "",
+    };
+    return cachedSearchState;
+  } catch {
+    return DEFAULT_HOME_SEARCH;
+  }
+}
+
+function getHomeSearchServerSnapshot(): HomeSearchState {
+  return DEFAULT_HOME_SEARCH;
+}
+
+function writeHomeSearchState(next: HomeSearchState) {
+  try {
+    if (!next.isSearching && !next.query) {
+      window.sessionStorage.removeItem(HOME_SEARCH_STORAGE_KEY);
+    } else {
+      window.sessionStorage.setItem(HOME_SEARCH_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  window.dispatchEvent(new Event(HOME_SEARCH_CHANGE_EVENT));
+}
 
 function subscribeHomeTab(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -63,8 +121,11 @@ export function RecipeBookHome() {
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const { isSearching, query: searchQuery } = useSyncExternalStore(
+    subscribeHomeSearch,
+    getHomeSearchSnapshot,
+    getHomeSearchServerSnapshot,
+  );
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
@@ -160,8 +221,7 @@ export function RecipeBookHome() {
   }, [visibleRecipes, normalizedQuery]);
 
   function handleCancelSearch() {
-    setSearchQuery("");
-    setIsSearching(false);
+    writeHomeSearchState(DEFAULT_HOME_SEARCH);
     searchInputRef.current?.blur();
   }
 
@@ -271,13 +331,17 @@ export function RecipeBookHome() {
               ref={searchInputRef}
               type="search"
               value={searchQuery}
-              onFocus={() => setIsSearching(true)}
-              onClick={() => setIsSearching(true)}
+              onFocus={() =>
+                writeHomeSearchState({ isSearching: true, query: searchQuery })
+              }
+              onClick={() =>
+                writeHomeSearchState({ isSearching: true, query: searchQuery })
+              }
               onChange={(event) => {
-                setSearchQuery(event.target.value);
-                if (!isSearching) {
-                  setIsSearching(true);
-                }
+                writeHomeSearchState({
+                  isSearching: true,
+                  query: event.target.value,
+                });
               }}
               placeholder="레시피나 재료 검색"
               className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted focus:outline-none"
