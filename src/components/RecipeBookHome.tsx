@@ -62,16 +62,6 @@ export function RecipeBookHome() {
     return visibleRecipes.filter((recipe) => recipe.folder === selectedFolder);
   }, [visibleRecipes, selectedFolder]);
 
-  const videoIdCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const recipe of visibleRecipes) {
-      if (recipe.video_id) {
-        counts.set(recipe.video_id, (counts.get(recipe.video_id) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [visibleRecipes]);
-
   return (
     <div className="relative flex flex-1 flex-col bg-background">
       <header className="px-5 pt-7 pb-5">
@@ -141,9 +131,7 @@ export function RecipeBookHome() {
             {displayedRecipes.map((recipe) => {
               const photoUrl = recipe.photo_url?.trim() || null;
               const youtubeThumbnailUrl =
-                !photoUrl &&
-                recipe.video_id &&
-                videoIdCounts.get(recipe.video_id) === 1
+                !photoUrl && recipe.video_id
                   ? `https://i.ytimg.com/vi/${recipe.video_id}/hqdefault.jpg`
                   : null;
               const cardImageUrl = photoUrl ?? youtubeThumbnailUrl;
