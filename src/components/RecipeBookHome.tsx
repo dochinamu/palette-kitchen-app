@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
+import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Recipe } from "@/types/recipe";
 
@@ -12,6 +13,7 @@ export function RecipeBookHome() {
   const { user, isReady } = useAuth();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   useEffect(() => {
     if (!isReady || !user) {
@@ -128,6 +130,7 @@ export function RecipeBookHome() {
 
       <button
         type="button"
+        onClick={() => setIsImportOpen(true)}
         aria-label="레시피 가져오기"
         className="fixed bottom-6 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-tomato text-white shadow-[0_6px_18px_rgba(217,72,61,0.32)] transition-transform active:scale-95"
       >
@@ -146,6 +149,11 @@ export function RecipeBookHome() {
           />
         </svg>
       </button>
+
+      <ImportRecipeFlow
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+      />
     </div>
   );
 }

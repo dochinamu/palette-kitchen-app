@@ -385,7 +385,7 @@ export async function POST(request: Request) {
     const responseText = response.text?.trim();
     if (!responseText) {
       return NextResponse.json(
-        { error: "이 영상에서는 레시피를 찾지 못했어요." },
+        { error: "이 영상에서 레시피를 찾지 못했어요" },
         { status: 422 },
       );
     }
@@ -410,7 +410,7 @@ export async function POST(request: Request) {
     const recipes = normalizeRecipes(parsedPayload.recipes);
     if (recipes.length === 0) {
       return NextResponse.json(
-        { error: "이 영상에서는 레시피를 찾지 못했어요." },
+        { error: "이 영상에서 레시피를 찾지 못했어요" },
         { status: 422 },
       );
     }
