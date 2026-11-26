@@ -8,9 +8,9 @@ export type ImportSource =
   | "tiktok"
   | "text";
 
-export const DAILY_IMPORT_LIMIT = 10;
+export const DAILY_IMPORT_LIMIT = 5;
 export const DAILY_IMPORT_LIMIT_ERROR =
-  "오늘 가져올 수 있는 횟수를 다 썼어요. 내일 다시 시도해 주세요.";
+  "오늘 가져올 수 있는 횟수(5번)를 다 썼어요. 내일 다시 시도해 주세요.";
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
@@ -20,6 +20,21 @@ export function getKstTodayStartIso(now: Date = new Date()): string {
   const month = String(kstDate.getUTCMonth() + 1).padStart(2, "0");
   const day = String(kstDate.getUTCDate()).padStart(2, "0");
   return `${year}-${month}-${day}T00:00:00+09:00`;
+}
+
+export function isUnlimitedUser(
+  userId: string,
+  rawEnv: string | undefined = process.env.UNLIMITED_USER_IDS,
+): boolean {
+  if (!rawEnv || !rawEnv.trim()) {
+    return false;
+  }
+
+  return rawEnv
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0)
+    .includes(userId);
 }
 
 export interface ImportRecordInput {
@@ -50,8 +65,10 @@ function extractBearerToken(request: Request): string | null {
 }
 
 /**
- * Verifies the caller's Supabase session token, checks today's (KST) import count
- * against DAILY_IMPORT_LIMIT, and returns a recorder bound to that user.
+ * Verifies the caller's Supabase session token, checks today's (KST) successful
+ * import count (ok = true, recipe_count > 0) against DAILY_IMPORT_LIMIT, and
+ * returns a recorder bound to that user. Users listed in UNLIMITED_USER_IDS
+ * bypass the daily limit.
  */
 export async function createImportGuard(
   request: Request,
@@ -90,20 +107,24 @@ export async function createImportGuard(
     return NOOP_GUARD;
   }
 
-  const todayStartIso = getKstTodayStartIso();
-  const { count, error: countError } = await supabase
-    .from("imports")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .gte("created_at", todayStartIso);
+  if (!isUnlimitedUser(user.id)) {
+    const todayStartIso = getKstTodayStartIso();
+    const { count, error: countError } = await supabase
+      .from("imports")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("ok", true)
+      .gt("recipe_count", 0)
+      .gte("created_at", todayStartIso);
 
-  if (countError) {
-    console.error("[imports] Failed to count daily imports:", countError);
-  } else if ((count ?? 0) >= DAILY_IMPORT_LIMIT) {
-    return {
-      isLimited: true,
-      record: async () => {},
-    };
+    if (countError) {
+      console.error("[imports] Failed to count daily imports:", countError);
+    } else if ((count ?? 0) >= DAILY_IMPORT_LIMIT) {
+      return {
+        isLimited: true,
+        record: async () => {},
+      };
+    }
   }
 
   return {

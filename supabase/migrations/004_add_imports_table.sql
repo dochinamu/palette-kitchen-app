@@ -1,4 +1,4 @@
--- Palette Kitchen Migration: imports 테이블 생성 (가져오기 기록 및 일일 10회 제한)
+-- Palette Kitchen Migration: imports 테이블 생성 (가져오기 기록 및 일일 5회 제한)
 -- Supabase SQL 편집기에 이 파일 전체를 붙여 넣어 실행해 주세요.
 
 create table if not exists public.imports (
