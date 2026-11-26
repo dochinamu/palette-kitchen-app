@@ -1,20 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AnonymousAuthProvider";
-import { BowlIcon } from "@/components/BowlIcon";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
-import { extractRecentFolders, fetchUserRecipes } from "@/lib/recipes";
-import type { Recipe } from "@/types/recipe";
+import { RecipeCover } from "@/components/RecipeCover";
+import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
+import { fetchUserRecipes } from "@/lib/recipes";
+import type { Folder, Recipe } from "@/types/recipe";
 
 export function RecipeBookHome() {
   const { user, isReady } = useAuth();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const [activeFolder, setActiveFolder] = useState<string | null>(null);
+
+  const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
 
   useEffect(() => {
     if (!isReady || !user) {
@@ -22,15 +26,16 @@ export function RecipeBookHome() {
     }
 
     let active = true;
-    fetchUserRecipes(user.id)
-      .then((list) => {
+    Promise.all([fetchUserRecipes(user.id), fetchUserFolderRows(user.id)])
+      .then(([recipeList, folderList]) => {
         if (active) {
-          setRecipes(list);
+          setRecipes(recipeList);
+          setFolders(folderList);
           setLoadedUserId(user.id);
         }
       })
       .catch((error) => {
-        console.error("Failed to fetch recipes:", error);
+        console.error("Failed to fetch home data:", error);
         if (active) {
           setLoadedUserId(user.id);
         }
@@ -46,21 +51,51 @@ export function RecipeBookHome() {
     () => (user ? recipes : []),
     [user, recipes],
   );
-
-  const folders = useMemo(
-    () => extractRecentFolders(visibleRecipes),
-    [visibleRecipes],
+  const visibleFolders = useMemo(
+    () => (user ? folders : []),
+    [user, folders],
   );
 
-  const selectedFolder =
-    activeFolder && folders.includes(activeFolder) ? activeFolder : null;
-
-  const displayedRecipes = useMemo(() => {
-    if (!selectedFolder) {
-      return visibleRecipes;
+  const folderStats = useMemo(() => {
+    const map = new Map<string, { count: number; latestRecipe: Recipe | null }>();
+    for (const recipe of visibleRecipes) {
+      if (!recipe.folder_id) {
+        continue;
+      }
+      const existing = map.get(recipe.folder_id);
+      if (!existing) {
+        map.set(recipe.folder_id, { count: 1, latestRecipe: recipe });
+      } else {
+        existing.count += 1;
+      }
     }
-    return visibleRecipes.filter((recipe) => recipe.folder === selectedFolder);
-  }, [visibleRecipes, selectedFolder]);
+    return map;
+  }, [visibleRecipes]);
+
+  const latestOverallRecipe = visibleRecipes[0] ?? null;
+
+  async function handleCreateFolder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = newFolderName.trim();
+    if (!trimmed || isCreatingFolder) {
+      return;
+    }
+
+    setIsCreatingFolder(true);
+    try {
+      const created = await createUserFolder({
+        userId: user?.id,
+        name: trimmed,
+      });
+      setFolders((prev) => [created, ...prev]);
+      setNewFolderName("");
+      setIsNewFolderOpen(false);
+    } catch (error) {
+      console.error("Failed to create folder:", error);
+    } finally {
+      setIsCreatingFolder(false);
+    }
+  }
 
   return (
     <div className="relative flex flex-1 flex-col bg-background">
@@ -71,40 +106,6 @@ export function RecipeBookHome() {
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
           레시피북
         </h1>
-
-        {!isLoading && folders.length > 0 && (
-          <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-0.5">
-            <button
-              type="button"
-              onClick={() => setActiveFolder(null)}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
-                selectedFolder === null
-                  ? "border-tomato bg-tomato font-semibold text-white"
-                  : "border-line bg-background font-medium text-foreground"
-              }`}
-            >
-              전체
-            </button>
-
-            {folders.map((folder) => {
-              const isSelected = selectedFolder === folder;
-              return (
-                <button
-                  key={folder}
-                  type="button"
-                  onClick={() => setActiveFolder(folder)}
-                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
-                    isSelected
-                      ? "border-tomato bg-tomato font-semibold text-white"
-                      : "border-line bg-background font-medium text-foreground"
-                  }`}
-                >
-                  {folder}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </header>
 
       <main className="flex flex-1 flex-col px-5 pb-28">
@@ -112,57 +113,73 @@ export function RecipeBookHome() {
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
             {Array.from({ length: 4 }).map((_, index) => (
               <div key={index} className="flex flex-col">
-                <div className="aspect-[4/3] w-full animate-pulse rounded-xl bg-placeholder" />
-                <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-placeholder" />
+                <div className="aspect-square w-full animate-pulse rounded-2xl bg-placeholder" />
+                <div className="mt-2.5 h-4 w-2/3 animate-pulse rounded bg-placeholder" />
+                <div className="mt-1.5 h-3 w-1/3 animate-pulse rounded bg-placeholder" />
               </div>
             ))}
           </div>
-        ) : displayedRecipes.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
-            <p className="text-[15px] font-medium text-foreground">
-              저장한 레시피가 아직 없어요
-            </p>
-            <p className="mt-1.5 text-sm text-muted">
-              + 버튼을 눌러 유튜브 링크를 넣어 보세요
-            </p>
-          </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
-            {displayedRecipes.map((recipe) => {
-              const photoUrl = recipe.photo_url?.trim() || null;
-              const youtubeThumbnailUrl =
-                !photoUrl && recipe.video_id
-                  ? `https://i.ytimg.com/vi/${recipe.video_id}/hqdefault.jpg`
-                  : null;
-              const cardImageUrl = photoUrl ?? youtubeThumbnailUrl;
+            <button
+              type="button"
+              onClick={() => {
+                setNewFolderName("");
+                setIsNewFolderOpen(true);
+              }}
+              className="group flex min-w-0 flex-col text-left"
+            >
+              <div className="flex aspect-square w-full items-center justify-center rounded-2xl border-[1.5px] border-tomato bg-background transition-colors group-active:bg-tomato-light">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-8 w-8 text-tomato"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M12 5V19M5 12H19"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+              <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
+                새 폴더
+              </p>
+            </button>
+
+            <Link
+              href="/folder/all"
+              className="group flex min-w-0 flex-col"
+            >
+              <RecipeCover recipe={latestOverallRecipe} />
+              <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
+                전체
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                레시피 {visibleRecipes.length}개
+              </p>
+            </Link>
+
+            {visibleFolders.map((folder) => {
+              const stats = folderStats.get(folder.id);
+              const count = stats?.count ?? 0;
+              const latestRecipe = stats?.latestRecipe ?? null;
 
               return (
                 <Link
-                  key={recipe.id}
-                  href={`/recipe/${recipe.id}`}
+                  key={folder.id}
+                  href={`/folder/${folder.id}`}
                   className="group flex min-w-0 flex-col"
                 >
-                  <div
-                    className={`relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-line ${
-                      cardImageUrl
-                        ? "bg-placeholder"
-                        : "flex items-center justify-center bg-tomato-light"
-                    }`}
-                  >
-                    {cardImageUrl ? (
-                      <Image
-                        src={cardImageUrl}
-                        alt={recipe.name ?? ""}
-                        fill
-                        unoptimized
-                        className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                      />
-                    ) : (
-                      <BowlIcon className="h-11 w-11 text-tomato" />
-                    )}
-                  </div>
-                  <p className="mt-2 line-clamp-2 break-words text-sm font-medium leading-snug text-foreground">
-                    {recipe.name}
+                  <RecipeCover recipe={latestRecipe} />
+                  <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
+                    {folder.name}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    레시피 {count}개
                   </p>
                 </Link>
               );
@@ -201,6 +218,56 @@ export function RecipeBookHome() {
           setRecipes((prev) => [...[...saved].reverse(), ...prev]);
         }}
       />
+
+      {isNewFolderOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-6"
+          onClick={() => {
+            if (!isCreatingFolder) {
+              setIsNewFolderOpen(false);
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-[320px] rounded-2xl bg-background p-6 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="text-base font-bold tracking-tight text-foreground">
+              새 폴더
+            </h2>
+
+            <form onSubmit={handleCreateFolder} className="mt-4">
+              <input
+                type="text"
+                value={newFolderName}
+                onChange={(event) => setNewFolderName(event.target.value)}
+                placeholder="폴더 이름"
+                autoFocus
+                disabled={isCreatingFolder}
+                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+              />
+
+              <div className="mt-4 flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={isCreatingFolder}
+                  onClick={() => setIsNewFolderOpen(false)}
+                  className="flex-1 rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground disabled:opacity-40"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={!newFolderName.trim() || isCreatingFolder}
+                  className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+                >
+                  확인
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
