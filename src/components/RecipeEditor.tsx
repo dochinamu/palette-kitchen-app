@@ -23,19 +23,12 @@ interface StepDraft {
   text: string;
 }
 
-function makeDraftId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+function createEmptyIngredient(id: string): IngredientDraft {
+  return { id, name: "", amount: "" };
 }
 
-function createEmptyIngredient(): IngredientDraft {
-  return { id: makeDraftId(), name: "", amount: "" };
-}
-
-function createEmptyStep(): StepDraft {
-  return { id: makeDraftId(), text: "" };
+function createEmptyStep(id: string): StepDraft {
+  return { id, text: "" };
 }
 
 function CloseIcon({ className }: { className?: string }) {
@@ -70,24 +63,31 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
   const initialPhotoUrl = initialRecipe?.photo_url ?? null;
   const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl);
   const [name, setName] = useState<string>(initialRecipe?.name ?? "");
+  const nextIdRef = useRef<number>(
+    Math.max(
+      initialRecipe?.ingredients.length ?? 0,
+      initialRecipe?.steps.length ?? 0,
+      1,
+    ) + 1,
+  );
   const [ingredients, setIngredients] = useState<IngredientDraft[]>(() => {
     if (initialRecipe && initialRecipe.ingredients.length > 0) {
-      return initialRecipe.ingredients.map((item) => ({
-        id: makeDraftId(),
+      return initialRecipe.ingredients.map((item, index) => ({
+        id: `ingredient-${index}`,
         name: item.name,
         amount: item.amount ?? "",
       }));
     }
-    return [createEmptyIngredient()];
+    return [createEmptyIngredient("ingredient-0")];
   });
   const [steps, setSteps] = useState<StepDraft[]>(() => {
     if (initialRecipe && initialRecipe.steps.length > 0) {
-      return initialRecipe.steps.map((text) => ({
-        id: makeDraftId(),
+      return initialRecipe.steps.map((text, index) => ({
+        id: `step-${index}`,
         text,
       }));
     }
-    return [createEmptyStep()];
+    return [createEmptyStep("step-0")];
   });
 
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -172,7 +172,9 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
   }
 
   function handleAddIngredient() {
-    setIngredients((prev) => [...prev, createEmptyIngredient()]);
+    const id = `ingredient-${nextIdRef.current}`;
+    nextIdRef.current += 1;
+    setIngredients((prev) => [...prev, createEmptyIngredient(id)]);
   }
 
   function handleStepChange(id: string, value: string) {
@@ -186,7 +188,9 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
   }
 
   function handleAddStep() {
-    setSteps((prev) => [...prev, createEmptyStep()]);
+    const id = `step-${nextIdRef.current}`;
+    nextIdRef.current += 1;
+    setSteps((prev) => [...prev, createEmptyStep(id)]);
   }
 
   async function handleSave() {

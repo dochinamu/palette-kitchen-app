@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
+import { BowlIcon } from "@/components/BowlIcon";
+import { deleteRecipePhotoByUrl } from "@/lib/photo";
 import { deleteUserRecipe, fetchRecipeById } from "@/lib/recipes";
 import { toCanonicalYouTubeUrl } from "@/lib/youtube";
 import type { Recipe } from "@/types/recipe";
@@ -85,6 +88,9 @@ export function RecipeDetailView() {
     setIsDeleting(true);
     try {
       await deleteUserRecipe(recipe.id, user.id);
+      if (recipe.photo_url) {
+        void deleteRecipePhotoByUrl(recipe.photo_url);
+      }
       router.replace("/");
     } catch (error) {
       console.error("Failed to delete recipe:", error);
@@ -146,7 +152,15 @@ export function RecipeDetailView() {
 
   return (
     <div className="flex flex-1 flex-col bg-background">
-      <div className="relative aspect-video w-full bg-placeholder">
+      <div
+        className={`relative w-full overflow-hidden ${
+          recipe.video_id
+            ? "aspect-video bg-placeholder"
+            : recipe.photo_url
+              ? "aspect-[4/3] bg-placeholder"
+              : "flex aspect-[4/3] items-center justify-center bg-tomato-light"
+        }`}
+      >
         {recipe.video_id ? (
           <iframe
             src={getEmbedUrl(recipe.video_id, recipe.start_seconds)}
@@ -155,7 +169,17 @@ export function RecipeDetailView() {
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
           />
-        ) : null}
+        ) : recipe.photo_url ? (
+          <Image
+            src={recipe.photo_url}
+            alt={recipe.name ?? ""}
+            fill
+            unoptimized
+            className="object-cover"
+          />
+        ) : (
+          <BowlIcon className="h-14 w-14 text-tomato" />
+        )}
 
         <Link
           href="/"
@@ -177,6 +201,13 @@ export function RecipeDetailView() {
               strokeLinejoin="round"
             />
           </svg>
+        </Link>
+
+        <Link
+          href={`/recipe/${recipe.id}/edit`}
+          className="absolute top-3 right-3 z-10 rounded-full bg-background/90 px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-sm"
+        >
+          고치기
         </Link>
       </div>
 
