@@ -152,7 +152,11 @@ export function RecipeBookHome() {
 
       <ImportRecipeFlow
         isOpen={isImportOpen}
+        existingRecipes={visibleRecipes}
         onClose={() => setIsImportOpen(false)}
+        onSaved={(saved) => {
+          setRecipes((prev) => [...[...saved].reverse(), ...prev]);
+        }}
       />
     </div>
   );

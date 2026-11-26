@@ -1,30 +1,67 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { ReadRecipesResponse } from "@/types/recipe";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useAuth } from "@/components/AnonymousAuthProvider";
+import { saveUserRecipes } from "@/lib/recipes";
+import type { ReadRecipesResponse, Recipe } from "@/types/recipe";
 
 type FlowStep = "sheet" | "reading" | "error" | "select";
 
 interface ImportRecipeFlowProps {
   isOpen: boolean;
+  existingRecipes: Recipe[];
   onClose: () => void;
-  onResultReady?: (result: ReadRecipesResponse) => void;
+  onSaved: (saved: Recipe[]) => void;
 }
 
 const PROGRESS_DURATION_MS = 10_000;
 const MAX_WAITING_PROGRESS = 90;
 
+function CheckIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M3.5 8.5L6.5 11.5L12.5 4.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function ImportRecipeFlow({
   isOpen,
+  existingRecipes,
   onClose,
-  onResultReady,
+  onSaved,
 }: ImportRecipeFlowProps) {
+  const { user } = useAuth();
   const [step, setStep] = useState<FlowStep>("sheet");
   const [url, setUrl] = useState("");
   const [submittedUrl, setSubmittedUrl] = useState("");
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState("");
   const [result, setResult] = useState<ReadRecipesResponse | null>(null);
+  const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const progressTimerRef = useRef<number | null>(null);
@@ -51,6 +88,9 @@ export function ImportRecipeFlow({
     setProgress(0);
     setErrorMessage("");
     setResult(null);
+    setSelectedIndexes(new Set());
+    setIsSaving(false);
+    setSaveError("");
     onClose();
   }, [clearTimers, onClose]);
 
@@ -60,6 +100,55 @@ export function ImportRecipeFlow({
       clearTimers();
     };
   }, [clearTimers]);
+
+  const existingRecipeKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const recipe of existingRecipes) {
+      if (recipe.video_id && recipe.name) {
+        keys.add(`${recipe.video_id}::${recipe.name.trim()}`);
+      }
+    }
+    return keys;
+  }, [existingRecipes]);
+
+  const duplicateIndexes = useMemo(() => {
+    const duplicates = new Set<number>();
+    if (!result) {
+      return duplicates;
+    }
+
+    result.recipes.forEach((recipe, index) => {
+      const key = `${result.video_id}::${recipe.name.trim()}`;
+      if (existingRecipeKeys.has(key)) {
+        duplicates.add(index);
+      }
+    });
+
+    return duplicates;
+  }, [result, existingRecipeKeys]);
+
+  const selectableIndexes = useMemo(() => {
+    if (!result) {
+      return [];
+    }
+    return result.recipes
+      .map((_, index) => index)
+      .filter((index) => !duplicateIndexes.has(index));
+  }, [result, duplicateIndexes]);
+
+  const selectedCount = useMemo(() => {
+    let count = 0;
+    for (const index of selectedIndexes) {
+      if (!duplicateIndexes.has(index)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [selectedIndexes, duplicateIndexes]);
+
+  const allSelectableChecked =
+    selectableIndexes.length > 0 &&
+    selectableIndexes.every((index) => selectedIndexes.has(index));
 
   async function handlePaste() {
     try {
@@ -86,7 +175,9 @@ export function ImportRecipeFlow({
 
     setSubmittedUrl(trimmed);
     setErrorMessage("");
+    setSaveError("");
     setResult(null);
+    setSelectedIndexes(new Set());
     setProgress(0);
     setStep("reading");
 
@@ -137,12 +228,18 @@ export function ImportRecipeFlow({
         return;
       }
 
+      const initialSelected = new Set<number>();
+      data.recipes.forEach((recipe, index) => {
+        const key = `${data.video_id}::${recipe.name.trim()}`;
+        if (!existingRecipeKeys.has(key)) {
+          initialSelected.add(index);
+        }
+      });
+
       setProgress(100);
       setResult(data);
+      setSelectedIndexes(initialSelected);
       finishTimerRef.current = window.setTimeout(() => {
-        if (onResultReady) {
-          onResultReady(data);
-        }
         setStep("select");
       }, 280);
     } catch (error) {
@@ -159,6 +256,65 @@ export function ImportRecipeFlow({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void startReading(url);
+  }
+
+  function handleToggleAll() {
+    if (selectableIndexes.length === 0) {
+      return;
+    }
+
+    if (allSelectableChecked) {
+      setSelectedIndexes(new Set());
+    } else {
+      setSelectedIndexes(new Set(selectableIndexes));
+    }
+  }
+
+  function handleToggleRecipe(index: number) {
+    if (duplicateIndexes.has(index)) {
+      return;
+    }
+
+    setSelectedIndexes((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  }
+
+  async function handleSave() {
+    if (!result || selectedCount === 0 || isSaving) {
+      return;
+    }
+
+    const recipesToSave = result.recipes.filter(
+      (_, index) => selectedIndexes.has(index) && !duplicateIndexes.has(index),
+    );
+    if (recipesToSave.length === 0) {
+      return;
+    }
+
+    setIsSaving(true);
+    setSaveError("");
+
+    try {
+      const saved = await saveUserRecipes({
+        userId: user?.id,
+        videoUrl: result.video_url,
+        videoId: result.video_id,
+        recipes: recipesToSave,
+      });
+      onSaved(saved);
+      resetAndClose();
+    } catch (error) {
+      console.error("Failed to save recipes:", error);
+      setSaveError("레시피를 저장하지 못했어요");
+      setIsSaving(false);
+    }
   }
 
   if (!isOpen) {
@@ -316,15 +472,18 @@ export function ImportRecipeFlow({
     );
   }
 
+  const foundCount = result?.recipes.length ?? 0;
+
   return (
     <div className="fixed inset-0 z-40 flex justify-center bg-background">
       <div className="flex h-full w-full max-w-[430px] flex-col bg-background">
-        <header className="flex items-center px-4 py-4">
+        <header className="flex items-center px-4 pt-4 pb-2">
           <button
             type="button"
             onClick={resetAndClose}
             aria-label="닫기"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground"
+            disabled={isSaving}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground disabled:opacity-40"
           >
             <svg
               viewBox="0 0 24 24"
@@ -342,18 +501,101 @@ export function ImportRecipeFlow({
             </svg>
           </button>
         </header>
-        <main className="flex flex-1 flex-col items-center justify-center px-7 pb-20 text-center">
-          <h2 className="text-lg font-bold tracking-tight text-foreground">
-            레시피를 {result?.recipes.length ?? 0}개 찾았어요
+
+        <div className="px-5 pt-2 pb-4">
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            레시피를 {foundCount}개 찾았어요
           </h2>
+
+          <div className="mt-5 flex items-center justify-between border-b border-line pb-3.5">
+            <button
+              type="button"
+              onClick={handleToggleAll}
+              disabled={selectableIndexes.length === 0 || isSaving}
+              className="flex items-center gap-3 text-sm font-medium text-foreground disabled:opacity-40"
+            >
+              <span
+                className={`flex h-5 w-5 items-center justify-center rounded-md border transition-colors ${
+                  allSelectableChecked
+                    ? "border-tomato bg-tomato text-white"
+                    : "border-line bg-background text-transparent"
+                }`}
+              >
+                <CheckIcon className="h-3.5 w-3.5" />
+              </span>
+              <span>모두 선택</span>
+            </button>
+
+            <span className="text-sm text-muted">{selectedCount}개 선택됨</span>
+          </div>
+        </div>
+
+        <main className="flex-1 overflow-y-auto px-5">
+          <ul className="divide-y divide-line">
+            {result?.recipes.map((recipe, index) => {
+              const isDuplicate = duplicateIndexes.has(index);
+              const isChecked = !isDuplicate && selectedIndexes.has(index);
+              const previewIngredients = recipe.ingredients
+                .slice(0, 3)
+                .map((item) => item.name)
+                .join(", ");
+
+              return (
+                <li key={`${recipe.name}-${index}`}>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRecipe(index)}
+                    disabled={isDuplicate || isSaving}
+                    className="flex w-full items-start gap-3 py-4 text-left disabled:cursor-not-allowed"
+                  >
+                    <span
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                        isDuplicate
+                          ? "border-line bg-placeholder text-muted"
+                          : isChecked
+                            ? "border-tomato bg-tomato text-white"
+                            : "border-line bg-background text-transparent"
+                      }`}
+                    >
+                      <CheckIcon className="h-3.5 w-3.5" />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`text-[15px] font-medium leading-snug ${
+                          isDuplicate ? "text-muted" : "text-foreground"
+                        }`}
+                      >
+                        {recipe.name}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-muted">
+                        {isDuplicate
+                          ? "이미 저장된 레시피예요"
+                          : previewIngredients}
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </main>
+
+        <footer className="border-t border-line bg-background px-5 pt-3.5 pb-6">
+          {saveError && (
+            <p className="mb-2.5 text-center text-xs text-tomato">
+              {saveError}
+            </p>
+          )}
           <button
             type="button"
-            onClick={resetAndClose}
-            className="mt-6 w-full rounded-xl border border-line bg-background py-3.5 text-[15px] font-medium text-foreground"
+            onClick={() => void handleSave()}
+            disabled={selectedCount === 0 || isSaving}
+            className="w-full rounded-xl bg-tomato py-3.5 text-[15px] font-semibold text-white transition-opacity disabled:opacity-40"
           >
-            닫기
+            저장하기
           </button>
-        </main>
+        </footer>
       </div>
     </div>
   );

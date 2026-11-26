@@ -1,5 +1,5 @@
-import { getSupabaseClient } from "@/lib/supabase";
-import type { Recipe, RecipeIngredient } from "@/types/recipe";
+import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
+import type { ExtractedRecipe, Recipe, RecipeIngredient } from "@/types/recipe";
 
 function parseIngredients(value: unknown): RecipeIngredient[] {
   if (!Array.isArray(value)) {
@@ -67,6 +67,51 @@ export async function fetchUserRecipes(userId: string): Promise<Recipe[]> {
     .select("*")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) =>
+    normalizeRecipeRow(row as Record<string, unknown>),
+  );
+}
+
+export async function saveUserRecipes(params: {
+  userId?: string | null;
+  videoUrl: string;
+  videoId: string;
+  recipes: ExtractedRecipe[];
+}): Promise<Recipe[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  let activeUserId = params.userId ?? null;
+  if (!activeUserId) {
+    const anonymousUser = await ensureAnonymousSession();
+    activeUserId = anonymousUser?.id ?? null;
+  }
+
+  if (!activeUserId) {
+    throw new Error("Anonymous user session is unavailable.");
+  }
+
+  const rows = params.recipes.map((recipe) => ({
+    user_id: activeUserId,
+    video_url: params.videoUrl,
+    video_id: params.videoId,
+    name: recipe.name,
+    start_seconds: recipe.start_seconds,
+    ingredients: recipe.ingredients,
+    steps: recipe.steps,
+  }));
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .insert(rows)
+    .select("*");
 
   if (error) {
     throw error;
