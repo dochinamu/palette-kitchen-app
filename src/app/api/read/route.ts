@@ -5,6 +5,7 @@ import {
   GEMINI_FLASH_MODEL,
   getGeminiClient,
 } from "@/lib/gemini";
+import { createImportGuard, DAILY_IMPORT_LIMIT_ERROR } from "@/lib/imports";
 import {
   extractYouTubeVideoId,
   parseTimestampToSeconds,
@@ -308,6 +309,14 @@ export async function POST(request: Request) {
 
   const canonicalUrl = toCanonicalYouTubeUrl(videoId);
 
+  const importGuard = await createImportGuard(request);
+  if (importGuard.isLimited) {
+    return NextResponse.json(
+      { error: DAILY_IMPORT_LIMIT_ERROR },
+      { status: 429 },
+    );
+  }
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     controller.abort();
@@ -384,6 +393,12 @@ export async function POST(request: Request) {
 
     const responseText = response.text?.trim();
     if (!responseText) {
+      await importGuard.record({
+        source: "youtube",
+        input: canonicalUrl,
+        recipeCount: 0,
+        ok: false,
+      });
       return NextResponse.json(
         { error: "이 영상에서 레시피를 찾지 못했어요" },
         { status: 422 },
@@ -401,6 +416,12 @@ export async function POST(request: Request) {
           parseError instanceof Error ? parseError.message : String(parseError),
         responseText,
       });
+      await importGuard.record({
+        source: "youtube",
+        input: canonicalUrl,
+        recipeCount: 0,
+        ok: false,
+      });
       return NextResponse.json(
         { error: "레시피 분석 결과를 해석하지 못했어요. 다시 시도해 주세요." },
         { status: 502 },
@@ -409,11 +430,24 @@ export async function POST(request: Request) {
 
     const recipes = normalizeRecipes(parsedPayload.recipes);
     if (recipes.length === 0) {
+      await importGuard.record({
+        source: "youtube",
+        input: canonicalUrl,
+        recipeCount: 0,
+        ok: false,
+      });
       return NextResponse.json(
         { error: "이 영상에서 레시피를 찾지 못했어요" },
         { status: 422 },
       );
     }
+
+    await importGuard.record({
+      source: "youtube",
+      input: canonicalUrl,
+      recipeCount: recipes.length,
+      ok: true,
+    });
 
     return NextResponse.json({
       video_id: videoId,
@@ -432,6 +466,13 @@ export async function POST(request: Request) {
     console.error("[/api/read] Gemini raw error status:", errorStatus);
     console.error("[/api/read] Gemini raw error message:", errorMessage);
     console.error("[/api/read] Gemini raw error object:", error);
+
+    await importGuard.record({
+      source: "youtube",
+      input: canonicalUrl,
+      recipeCount: 0,
+      ok: false,
+    });
 
     const { status, message } = mapErrorToKoreanResponse(error);
     return NextResponse.json({ error: message }, { status });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { getSupabaseAccessToken } from "@/lib/supabase";
 
 export default function DevReadPage() {
   const [url, setUrl] = useState("");
@@ -42,11 +43,17 @@ export default function DevReadPage() {
     setResult("");
 
     try {
+      const accessToken = await getSupabaseAccessToken();
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+
       const response = await fetch("/api/read", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers,
         body: JSON.stringify({ url }),
       });
 

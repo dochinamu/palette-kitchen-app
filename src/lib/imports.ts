@@ -1,0 +1,125 @@
+import { createClient } from "@supabase/supabase-js";
+
+export type ImportSource =
+  | "youtube"
+  | "image"
+  | "web"
+  | "instagram"
+  | "tiktok"
+  | "text";
+
+export const DAILY_IMPORT_LIMIT = 10;
+export const DAILY_IMPORT_LIMIT_ERROR =
+  "오늘 가져올 수 있는 횟수를 다 썼어요. 내일 다시 시도해 주세요.";
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+export function getKstTodayStartIso(now: Date = new Date()): string {
+  const kstDate = new Date(now.getTime() + KST_OFFSET_MS);
+  const year = kstDate.getUTCFullYear();
+  const month = String(kstDate.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(kstDate.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}T00:00:00+09:00`;
+}
+
+export interface ImportRecordInput {
+  source: ImportSource;
+  input: string;
+  recipeCount: number;
+  ok: boolean;
+}
+
+export interface ImportGuard {
+  isLimited: boolean;
+  record: (entry: ImportRecordInput) => Promise<void>;
+}
+
+const NOOP_GUARD: ImportGuard = {
+  isLimited: false,
+  record: async () => {},
+};
+
+function extractBearerToken(request: Request): string | null {
+  const header = request.headers.get("authorization");
+  if (!header) {
+    return null;
+  }
+
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+  return match?.[1]?.trim() || null;
+}
+
+/**
+ * Verifies the caller's Supabase session token, checks today's (KST) import count
+ * against DAILY_IMPORT_LIMIT, and returns a recorder bound to that user.
+ */
+export async function createImportGuard(
+  request: Request,
+): Promise<ImportGuard> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return NOOP_GUARD;
+  }
+
+  const accessToken = extractBearerToken(request);
+  if (!accessToken) {
+    console.warn("[imports] Missing Authorization header; skipping import log");
+    return NOOP_GUARD;
+  }
+
+  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  });
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser(accessToken);
+
+  if (userError || !user) {
+    console.warn("[imports] Failed to verify Supabase user:", userError?.message);
+    return NOOP_GUARD;
+  }
+
+  const todayStartIso = getKstTodayStartIso();
+  const { count, error: countError } = await supabase
+    .from("imports")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .gte("created_at", todayStartIso);
+
+  if (countError) {
+    console.error("[imports] Failed to count daily imports:", countError);
+  } else if ((count ?? 0) >= DAILY_IMPORT_LIMIT) {
+    return {
+      isLimited: true,
+      record: async () => {},
+    };
+  }
+
+  return {
+    isLimited: false,
+    record: async ({ source, input, recipeCount, ok }: ImportRecordInput) => {
+      const { error: insertError } = await supabase.from("imports").insert({
+        user_id: user.id,
+        source,
+        input,
+        recipe_count: recipeCount,
+        ok,
+      });
+
+      if (insertError) {
+        console.error("[imports] Failed to record import:", insertError);
+      }
+    },
+  };
+}

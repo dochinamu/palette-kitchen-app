@@ -18,6 +18,7 @@ import {
   uploadRecipePhoto,
 } from "@/lib/photo";
 import { saveImageRecipes, saveUserRecipes } from "@/lib/recipes";
+import { getSupabaseAccessToken } from "@/lib/supabase";
 import type {
   Folder,
   ReadImageRecipesResponse,
@@ -244,11 +245,17 @@ export function ImportRecipeFlow({
     startProgressBar();
 
     try {
+      const accessToken = await getSupabaseAccessToken();
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+
       const response = await fetch("/api/read", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers,
         body: JSON.stringify({ url: trimmed }),
         signal: controller.signal,
       });
@@ -341,8 +348,15 @@ export function ImportRecipeFlow({
         formData.append("images", blob, `image-${index + 1}.jpg`);
       });
 
+      const accessToken = await getSupabaseAccessToken();
+      const headers: Record<string, string> = {};
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+
       const response = await fetch("/api/read-images", {
         method: "POST",
+        headers,
         body: formData,
         signal: controller.signal,
       });

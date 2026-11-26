@@ -63,3 +63,21 @@ export async function ensureAnonymousSession(): Promise<User | null> {
 
   return anonymousSignInPromise;
 }
+
+export async function getSupabaseAccessToken(): Promise<string | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return null;
+  }
+
+  try {
+    await ensureAnonymousSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    return session?.access_token ?? null;
+  } catch (error) {
+    console.error("Failed to get Supabase access token:", error);
+    return null;
+  }
+}

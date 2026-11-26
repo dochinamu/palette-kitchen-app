@@ -5,6 +5,7 @@ import {
   GEMINI_FLASH_MODEL,
   getGeminiClient,
 } from "@/lib/gemini";
+import { createImportGuard, DAILY_IMPORT_LIMIT_ERROR } from "@/lib/imports";
 import type { ExtractedImageRecipe, RecipeIngredient } from "@/types/recipe";
 
 export const maxDuration = 60;
@@ -266,6 +267,16 @@ export async function POST(request: Request) {
     );
   }
 
+  const inputLabel = `사진 ${files.length}장`;
+
+  const importGuard = await createImportGuard(request);
+  if (importGuard.isLimited) {
+    return NextResponse.json(
+      { error: DAILY_IMPORT_LIMIT_ERROR },
+      { status: 429 },
+    );
+  }
+
   const imageParts: Part[] = [];
   for (const file of files) {
     if (file.type && !file.type.startsWith("image/")) {
@@ -348,6 +359,12 @@ export async function POST(request: Request) {
 
     const responseText = response.text?.trim();
     if (!responseText) {
+      await importGuard.record({
+        source: "image",
+        input: inputLabel,
+        recipeCount: 0,
+        ok: false,
+      });
       return NextResponse.json(
         { error: "이 사진에서 레시피를 찾지 못했어요" },
         { status: 422 },
@@ -365,6 +382,12 @@ export async function POST(request: Request) {
           parseError instanceof Error ? parseError.message : String(parseError),
         responseText,
       });
+      await importGuard.record({
+        source: "image",
+        input: inputLabel,
+        recipeCount: 0,
+        ok: false,
+      });
       return NextResponse.json(
         { error: "레시피 분석 결과를 해석하지 못했어요. 다시 시도해 주세요." },
         { status: 502 },
@@ -373,11 +396,24 @@ export async function POST(request: Request) {
 
     const recipes = normalizeRecipes(parsedPayload.recipes);
     if (recipes.length === 0) {
+      await importGuard.record({
+        source: "image",
+        input: inputLabel,
+        recipeCount: 0,
+        ok: false,
+      });
       return NextResponse.json(
         { error: "이 사진에서 레시피를 찾지 못했어요" },
         { status: 422 },
       );
     }
+
+    await importGuard.record({
+      source: "image",
+      input: inputLabel,
+      recipeCount: recipes.length,
+      ok: true,
+    });
 
     return NextResponse.json({ recipes });
   } catch (error) {
@@ -392,6 +428,13 @@ export async function POST(request: Request) {
     console.error("[/api/read-images] Gemini raw error status:", errorStatus);
     console.error("[/api/read-images] Gemini raw error message:", errorMessage);
     console.error("[/api/read-images] Gemini raw error object:", error);
+
+    await importGuard.record({
+      source: "image",
+      input: inputLabel,
+      recipeCount: 0,
+      ok: false,
+    });
 
     const { status, message } = mapErrorToKoreanResponse(error);
     return NextResponse.json({ error: message }, { status });
