@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createImportGuard, DAILY_IMPORT_LIMIT_ERROR } from "@/lib/imports";
 import { readRecipesFromText } from "@/lib/text-read";
+import { readRecipesFromWebPage } from "@/lib/web-read";
 import { extractYouTubeVideoId, toCanonicalYouTubeUrl } from "@/lib/youtube";
 import { readYouTubeRecipes } from "@/lib/youtube-read";
 
@@ -385,14 +386,33 @@ export async function POST(request: Request) {
   }
 
   if (classified.kind === "web") {
-    return NextResponse.json(
-      {
-        error:
-          "이 페이지를 열 수 없어요. 레시피 부분을 캡처해서 사진으로 추가해 보세요",
-        suggestPhoto: true,
-      },
-      { status: 501 },
-    );
+    const result = await readRecipesFromWebPage(classified.url);
+    if (!result.ok) {
+      await importGuard.record({
+        source: "web",
+        input: classified.url,
+        recipeCount: 0,
+        ok: false,
+      });
+      return NextResponse.json(
+        { error: result.error, suggestPhoto: result.suggestPhoto },
+        { status: result.status },
+      );
+    }
+
+    await importGuard.record({
+      source: "web",
+      input: classified.url,
+      recipeCount: result.recipes.length,
+      ok: true,
+    });
+
+    return NextResponse.json({
+      source: "web",
+      source_url: classified.url,
+      thumbnail_url: result.thumbnailUrl,
+      recipes: result.recipes,
+    });
   }
 
   return NextResponse.json(
