@@ -1,0 +1,78 @@
+import { getSupabaseClient } from "@/lib/supabase";
+import type { Recipe, RecipeIngredient } from "@/types/recipe";
+
+function parseIngredients(value: unknown): RecipeIngredient[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item): RecipeIngredient | null => {
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+
+      const raw = item as { name?: unknown; amount?: unknown };
+      const name = typeof raw.name === "string" ? raw.name.trim() : "";
+      if (!name) {
+        return null;
+      }
+
+      const amount =
+        typeof raw.amount === "string" && raw.amount.trim().length > 0
+          ? raw.amount.trim()
+          : null;
+
+      return { name, amount };
+    })
+    .filter((item): item is RecipeIngredient => item !== null);
+}
+
+function parseSteps(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((step): step is string => typeof step === "string")
+    .map((step) => step.trim())
+    .filter((step) => step.length > 0);
+}
+
+export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
+  return {
+    id: String(row.id ?? ""),
+    user_id: String(row.user_id ?? ""),
+    video_url: typeof row.video_url === "string" ? row.video_url : null,
+    video_id: typeof row.video_id === "string" ? row.video_id : null,
+    name: typeof row.name === "string" ? row.name : null,
+    start_seconds:
+      typeof row.start_seconds === "number" && Number.isFinite(row.start_seconds)
+        ? row.start_seconds
+        : null,
+    ingredients: parseIngredients(row.ingredients),
+    steps: parseSteps(row.steps),
+    created_at: typeof row.created_at === "string" ? row.created_at : "",
+  };
+}
+
+export async function fetchUserRecipes(userId: string): Promise<Recipe[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) =>
+    normalizeRecipeRow(row as Record<string, unknown>),
+  );
+}
