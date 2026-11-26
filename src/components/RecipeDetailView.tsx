@@ -170,9 +170,13 @@ export function RecipeDetailView() {
     );
   }
 
-  const youtubeWatchUrl =
-    recipe.video_url ||
-    (recipe.video_id ? toCanonicalYouTubeUrl(recipe.video_id) : null);
+  const isYouTubeVideo =
+    recipe.source === "youtube" && Boolean(recipe.video_id);
+  const sourceUrl =
+    recipe.source_url?.trim() ||
+    (isYouTubeVideo && recipe.video_id
+      ? toCanonicalYouTubeUrl(recipe.video_id)
+      : null);
 
   return (
     <div className="flex flex-1 flex-col bg-background">
@@ -209,14 +213,14 @@ export function RecipeDetailView() {
 
       <div
         className={`relative w-full overflow-hidden ${
-          recipe.video_id
+          isYouTubeVideo
             ? "aspect-video bg-placeholder"
             : recipe.photo_url
               ? "aspect-[4/3] bg-placeholder"
               : "flex aspect-[4/3] items-center justify-center bg-tomato-light"
         }`}
       >
-        {recipe.video_id ? (
+        {isYouTubeVideo && recipe.video_id ? (
           <iframe
             src={getEmbedUrl(recipe.video_id, recipe.start_seconds)}
             title={recipe.name ?? "YouTube video"}
@@ -242,14 +246,14 @@ export function RecipeDetailView() {
           {recipe.name}
         </h1>
 
-        {youtubeWatchUrl && (
+        {sourceUrl && (
           <a
-            href={youtubeWatchUrl}
+            href={sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-2 inline-flex w-fit text-sm text-muted underline underline-offset-4"
           >
-            원본 영상 보기
+            원본 보기
           </a>
         )}
 
