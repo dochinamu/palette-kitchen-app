@@ -17,12 +17,9 @@ import {
   resizeImageToMaxSide,
   uploadRecipePhoto,
 } from "@/lib/photo";
-import {
-  extractRecentFolders,
-  saveImageRecipes,
-  saveUserRecipes,
-} from "@/lib/recipes";
+import { saveImageRecipes, saveUserRecipes } from "@/lib/recipes";
 import type {
+  Folder,
   ReadImageRecipesResponse,
   ReadRecipesResponse,
   Recipe,
@@ -44,8 +41,11 @@ type ImportResult =
 interface ImportRecipeFlowProps {
   isOpen: boolean;
   existingRecipes: Recipe[];
+  folders: Folder[];
+  defaultFolderId?: string | null;
   onClose: () => void;
   onSaved: (saved: Recipe[]) => void;
+  onFolderCreated?: (folder: Folder) => void;
 }
 
 const PROGRESS_DURATION_MS = 10_000;
@@ -75,8 +75,11 @@ function CheckIcon({ className }: { className?: string }) {
 export function ImportRecipeFlow({
   isOpen,
   existingRecipes,
+  folders,
+  defaultFolderId = null,
   onClose,
   onSaved,
+  onFolderCreated,
 }: ImportRecipeFlowProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -91,7 +94,9 @@ export function ImportRecipeFlow({
   const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(
     () => new Set(),
   );
-  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(
+    defaultFolderId,
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -124,11 +129,11 @@ export function ImportRecipeFlow({
     setErrorMessage("");
     setResult(null);
     setSelectedIndexes(new Set());
-    setSelectedFolder(null);
+    setSelectedFolderId(defaultFolderId);
     setIsSaving(false);
     setSaveError("");
     onClose();
-  }, [clearTimers, onClose]);
+  }, [clearTimers, defaultFolderId, onClose]);
 
   useEffect(() => {
     return () => {
@@ -136,11 +141,6 @@ export function ImportRecipeFlow({
       clearTimers();
     };
   }, [clearTimers]);
-
-  const existingFolders = useMemo(
-    () => extractRecentFolders(existingRecipes),
-    [existingRecipes],
-  );
 
   const existingRecipeKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -239,6 +239,7 @@ export function ImportRecipeFlow({
     setSaveError("");
     setResult(null);
     setSelectedIndexes(new Set());
+    setSelectedFolderId(defaultFolderId);
     setStep("reading");
     startProgressBar();
 
@@ -322,6 +323,7 @@ export function ImportRecipeFlow({
     setSaveError("");
     setResult(null);
     setSelectedIndexes(new Set());
+    setSelectedFolderId(defaultFolderId);
     setStep("reading");
     startProgressBar();
 
@@ -468,7 +470,7 @@ export function ImportRecipeFlow({
           userId: user?.id,
           videoUrl: result.data.video_url,
           videoId: result.data.video_id,
-          folder: selectedFolder,
+          folderId: selectedFolderId,
           recipes: recipesToSave,
         });
         onSaved(saved);
@@ -493,7 +495,7 @@ export function ImportRecipeFlow({
       const saved = await saveImageRecipes({
         userId: user?.id,
         photoUrl: uploadedPhotoUrl,
-        folder: selectedFolder,
+        folderId: selectedFolderId,
         recipes: recipesToSave,
       });
       onSaved(saved);
@@ -581,8 +583,11 @@ export function ImportRecipeFlow({
             <button
               type="button"
               onClick={() => {
+                const targetUrl = defaultFolderId
+                  ? `/recipe/new?folderId=${encodeURIComponent(defaultFolderId)}`
+                  : "/recipe/new";
                 resetAndClose();
-                router.push("/recipe/new");
+                router.push(targetUrl);
               }}
               className="w-full rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground"
             >
@@ -813,9 +818,10 @@ export function ImportRecipeFlow({
         <footer className="border-t border-line bg-background px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div className="mb-4">
             <FolderPicker
-              folders={existingFolders}
-              value={selectedFolder}
-              onChange={setSelectedFolder}
+              folders={folders}
+              value={selectedFolderId}
+              onChange={setSelectedFolderId}
+              onFolderCreated={onFolderCreated}
               disabled={isSaving}
             />
           </div>

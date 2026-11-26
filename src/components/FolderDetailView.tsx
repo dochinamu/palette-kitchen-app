@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
 import { RecipeCover } from "@/components/RecipeCover";
-import { fetchFolderById } from "@/lib/folders";
+import { fetchFolderById, fetchUserFolderRows } from "@/lib/folders";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Folder, Recipe } from "@/types/recipe";
 
@@ -17,6 +17,7 @@ export function FolderDetailView() {
   const isAllFolder = folderParam === "all";
 
   const [folder, setFolder] = useState<Folder | null>(null);
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -35,10 +36,15 @@ export function FolderDetailView() {
       ? Promise.resolve<Folder | null>(null)
       : fetchFolderById(folderParam, user.id);
 
-    Promise.all([folderPromise, fetchUserRecipes(user.id)])
-      .then(([foundFolder, allRecipes]) => {
+    Promise.all([
+      folderPromise,
+      fetchUserFolderRows(user.id),
+      fetchUserRecipes(user.id),
+    ])
+      .then(([foundFolder, allFolders, allRecipes]) => {
         if (active) {
           setFolder(foundFolder);
+          setFolders(allFolders);
           setRecipes(allRecipes);
           setLoadedKey(key);
         }
@@ -61,6 +67,10 @@ export function FolderDetailView() {
   const allUserRecipes = useMemo(
     () => (user ? recipes : []),
     [user, recipes],
+  );
+  const visibleFolders = useMemo(
+    () => (user ? folders : []),
+    [user, folders],
   );
 
   const folderRecipes = useMemo(() => {
@@ -169,9 +179,14 @@ export function FolderDetailView() {
       <ImportRecipeFlow
         isOpen={isImportOpen}
         existingRecipes={allUserRecipes}
+        folders={visibleFolders}
+        defaultFolderId={isAllFolder ? null : folderParam}
         onClose={() => setIsImportOpen(false)}
         onSaved={(saved) => {
           setRecipes((prev) => [...[...saved].reverse(), ...prev]);
+        }}
+        onFolderCreated={(created) => {
+          setFolders((prev) => [created, ...prev]);
         }}
       />
     </div>

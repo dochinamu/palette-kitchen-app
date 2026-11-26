@@ -2,17 +2,17 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
+import { fetchUserFolderRows } from "@/lib/folders";
 import { deleteRecipePhotoByUrl, uploadRecipePhoto } from "@/lib/photo";
 import {
   createManualRecipe,
   fetchRecipeById,
-  fetchUserFolders,
   updateUserRecipe,
 } from "@/lib/recipes";
-import type { Recipe, RecipeIngredient } from "@/types/recipe";
+import type { Folder, Recipe, RecipeIngredient } from "@/types/recipe";
 
 interface IngredientDraft {
   id: string;
@@ -55,9 +55,14 @@ function CloseIcon({ className }: { className?: string }) {
 interface RecipeEditorFormProps {
   mode: "create" | "edit";
   initialRecipe?: Recipe | null;
+  defaultFolderId?: string | null;
 }
 
-function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
+function RecipeEditorForm({
+  mode,
+  initialRecipe,
+  defaultFolderId = null,
+}: RecipeEditorFormProps) {
   const router = useRouter();
   const { user, isReady } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -65,10 +70,10 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
   const initialPhotoUrl = initialRecipe?.photo_url ?? null;
   const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl);
   const [name, setName] = useState<string>(initialRecipe?.name ?? "");
-  const [folder, setFolder] = useState<string | null>(
-    initialRecipe?.folder ?? null,
+  const [folderId, setFolderId] = useState<string | null>(
+    initialRecipe?.folder_id ?? defaultFolderId,
   );
-  const [existingFolders, setExistingFolders] = useState<string[]>([]);
+  const [existingFolders, setExistingFolders] = useState<Folder[]>([]);
 
   useEffect(() => {
     if (!isReady || !user) {
@@ -76,7 +81,7 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
     }
 
     let active = true;
-    fetchUserFolders(user.id)
+    fetchUserFolderRows(user.id)
       .then((list) => {
         if (active) {
           setExistingFolders(list);
@@ -249,7 +254,7 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
           userId: user.id,
           name: trimmedName,
           photoUrl,
-          folder,
+          folderId,
           ingredients: cleanedIngredients,
           steps: cleanedSteps,
         });
@@ -262,7 +267,7 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
           userId: user?.id,
           name: trimmedName,
           photoUrl,
-          folder,
+          folderId,
           ingredients: cleanedIngredients,
           steps: cleanedSteps,
         });
@@ -369,8 +374,11 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
         <section className="mt-6">
           <FolderPicker
             folders={existingFolders}
-            value={folder}
-            onChange={setFolder}
+            value={folderId}
+            onChange={setFolderId}
+            onFolderCreated={(created) => {
+              setExistingFolders((prev) => [created, ...prev]);
+            }}
             disabled={isSaving}
           />
         </section>
@@ -478,7 +486,14 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
 }
 
 export function NewRecipeEditor() {
-  return <RecipeEditorForm mode="create" />;
+  const searchParams = useSearchParams();
+  const folderIdParam = searchParams.get("folderId");
+  return (
+    <RecipeEditorForm
+      mode="create"
+      defaultFolderId={folderIdParam || null}
+    />
+  );
 }
 
 export function EditRecipeEditor() {
