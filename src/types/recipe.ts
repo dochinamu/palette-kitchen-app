@@ -1,4 +1,11 @@
-export type RecipeSource = "youtube" | "image" | "manual";
+export type RecipeSource =
+  | "youtube"
+  | "image"
+  | "manual"
+  | "web"
+  | "instagram"
+  | "tiktok"
+  | "text";
 
 export interface Folder {
   id: string;
@@ -17,6 +24,7 @@ export interface Recipe {
   user_id: string;
   video_url: string | null;
   video_id: string | null;
+  source_url: string | null;
   photo_url: string | null;
   source: RecipeSource;
   folder: string | null;

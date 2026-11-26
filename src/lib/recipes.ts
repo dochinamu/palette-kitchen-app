@@ -45,9 +45,19 @@ function parseSteps(value: unknown): string[] {
     .filter((step) => step.length > 0);
 }
 
+const VALID_RECIPE_SOURCES = new Set<RecipeSource>([
+  "youtube",
+  "image",
+  "manual",
+  "web",
+  "instagram",
+  "tiktok",
+  "text",
+]);
+
 function parseSource(value: unknown): RecipeSource {
-  if (value === "youtube" || value === "image" || value === "manual") {
-    return value;
+  if (typeof value === "string" && VALID_RECIPE_SOURCES.has(value as RecipeSource)) {
+    return value as RecipeSource;
   }
   return "youtube";
 }
@@ -61,11 +71,16 @@ function normalizeFolder(value: unknown): string | null {
 }
 
 export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
+  const videoUrl = typeof row.video_url === "string" ? row.video_url : null;
+  const sourceUrl =
+    typeof row.source_url === "string" ? row.source_url : videoUrl;
+
   return {
     id: String(row.id ?? ""),
     user_id: String(row.user_id ?? ""),
-    video_url: typeof row.video_url === "string" ? row.video_url : null,
+    video_url: videoUrl,
     video_id: typeof row.video_id === "string" ? row.video_id : null,
+    source_url: sourceUrl,
     photo_url: typeof row.photo_url === "string" ? row.photo_url : null,
     source: parseSource(row.source),
     folder: normalizeFolder(row.folder),
@@ -162,6 +177,7 @@ export async function saveUserRecipes(params: {
     user_id: activeUserId,
     video_url: params.videoUrl,
     video_id: params.videoId,
+    source_url: params.videoUrl,
     source: "youtube" as const,
     folder,
     folder_id: folderId,
