@@ -1,9 +1,101 @@
 import { NextResponse } from "next/server";
 import { createImportGuard, DAILY_IMPORT_LIMIT_ERROR } from "@/lib/imports";
+import { readRecipesFromText } from "@/lib/text-read";
 import { extractYouTubeVideoId, toCanonicalYouTubeUrl } from "@/lib/youtube";
 import { readYouTubeRecipes } from "@/lib/youtube-read";
 
 export const maxDuration = 60;
+
+const INSTAGRAM_EMPTY_ERROR =
+  "이 게시물에서 레시피를 찾지 못했어요. 화면을 캡처해서 사진으로 추가해 보세요";
+
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) =>
+      String.fromCodePoint(Number.parseInt(hex, 16)),
+    )
+    .replace(/&#(\d+);/g, (_m, dec: string) =>
+      String.fromCodePoint(Number.parseInt(dec, 10)),
+    );
+}
+
+function extractInstagramCaption(payload: {
+  title?: unknown;
+  html?: unknown;
+}): string {
+  const title =
+    typeof payload.title === "string" ? payload.title.trim() : "";
+
+  const html = typeof payload.html === "string" ? payload.html : "";
+  const strippedHtml = decodeHtmlEntities(
+    html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|blockquote)>/gi, "\n")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/View this post on Instagram/gi, "")
+    .replace(/A post shared by[^\n]*/gi, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  if (title && strippedHtml && !strippedHtml.includes(title)) {
+    return `${title}\n\n${strippedHtml}`.trim();
+  }
+
+  return title || strippedHtml;
+}
+
+async function fetchInstagramCaption(postUrl: string): Promise<string | null> {
+  const metaToken = process.env.META_ACCESS_TOKEN?.trim();
+  const params = new URLSearchParams({ url: postUrl });
+  if (metaToken) {
+    params.set("access_token", metaToken);
+  }
+
+  const endpoint = `https://graph.facebook.com/v25.0/instagram_oembed?${params.toString()}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15_000);
+
+  try {
+    const response = await fetch(endpoint, {
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => "");
+      console.error("[/api/import:instagram] oEmbed error:", {
+        status: response.status,
+        body: errorText.slice(0, 300),
+      });
+      return null;
+    }
+
+    const payload = (await response.json()) as {
+      title?: unknown;
+      html?: unknown;
+    };
+    const caption = extractInstagramCaption(payload);
+    return caption.length > 0 ? caption : null;
+  } catch (error) {
+    console.error("[/api/import:instagram] oEmbed fetch failed:", error);
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 type ClassifiedInput =
   | { kind: "youtube"; videoId: string; url: string }
@@ -149,14 +241,49 @@ export async function POST(request: Request) {
   }
 
   if (classified.kind === "instagram") {
-    return NextResponse.json(
-      {
-        error:
-          "이 게시물에서 레시피를 찾지 못했어요. 화면을 캡처해서 사진으로 추가해 보세요",
-        suggestPhoto: true,
-      },
-      { status: 422 },
-    );
+    const caption = await fetchInstagramCaption(classified.url);
+    if (!caption) {
+      await importGuard.record({
+        source: "instagram",
+        input: classified.url,
+        recipeCount: 0,
+        ok: false,
+      });
+      return NextResponse.json(
+        { error: INSTAGRAM_EMPTY_ERROR, suggestPhoto: true },
+        { status: 422 },
+      );
+    }
+
+    const result = await readRecipesFromText(caption, "[/api/import:instagram]");
+    if (!result.ok) {
+      await importGuard.record({
+        source: "instagram",
+        input: classified.url,
+        recipeCount: 0,
+        ok: false,
+      });
+      return NextResponse.json(
+        {
+          error: result.isEmptyResult ? INSTAGRAM_EMPTY_ERROR : result.error,
+          suggestPhoto: Boolean(result.isEmptyResult),
+        },
+        { status: result.status },
+      );
+    }
+
+    await importGuard.record({
+      source: "instagram",
+      input: classified.url,
+      recipeCount: result.recipes.length,
+      ok: true,
+    });
+
+    return NextResponse.json({
+      source: "instagram",
+      source_url: classified.url,
+      recipes: result.recipes,
+    });
   }
 
   if (classified.kind === "tiktok") {
