@@ -443,3 +443,31 @@ export async function updateUserRecipe(params: {
 
   return normalizeRecipeRow(data as Record<string, unknown>);
 }
+
+export async function updateRecipeFolder(params: {
+  recipeId: string;
+  userId: string;
+  folderId: string | null;
+}): Promise<Recipe> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .update({
+      folder_id: params.folderId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", params.recipeId)
+    .eq("user_id", params.userId)
+    .select("*")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return normalizeRecipeRow(data as Record<string, unknown>);
+}

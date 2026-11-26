@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
+import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
-import { deleteUserRecipe, fetchRecipeById } from "@/lib/recipes";
+import {
+  deleteUserRecipe,
+  fetchRecipeById,
+  updateRecipeFolder,
+} from "@/lib/recipes";
 import { toCanonicalYouTubeUrl } from "@/lib/youtube";
-import type { Recipe } from "@/types/recipe";
+import type { Folder, Recipe } from "@/types/recipe";
 
 function getEmbedUrl(videoId: string, startSeconds: number | null): string {
   if (startSeconds === null) {
@@ -20,6 +25,26 @@ function getEmbedUrl(videoId: string, startSeconds: number | null): string {
   return `https://www.youtube.com/embed/${videoId}?start=${start}`;
 }
 
+function CheckMarkIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M4.5 10.5L8 14L15.5 6.5"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function RecipeDetailView() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -27,10 +52,16 @@ export function RecipeDetailView() {
   const recipeId = typeof params?.id === "string" ? params.id : "";
 
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(
     () => new Set(),
   );
+  const [isFolderSheetOpen, setIsFolderSheetOpen] = useState(false);
+  const [isUpdatingFolder, setIsUpdatingFolder] = useState(false);
+  const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -44,10 +75,14 @@ export function RecipeDetailView() {
     let active = true;
     const key = `${user.id}:${recipeId}`;
 
-    fetchRecipeById(recipeId, user.id)
-      .then((found) => {
+    Promise.all([
+      fetchRecipeById(recipeId, user.id),
+      fetchUserFolderRows(user.id),
+    ])
+      .then(([found, folderList]) => {
         if (active) {
           setRecipe(found);
+          setFolders(folderList);
           setCheckedIngredients(new Set());
           setLoadedKey(key);
         }
@@ -78,6 +113,66 @@ export function RecipeDetailView() {
       }
       return next;
     });
+  }
+
+  async function handleSelectFolder(nextFolderId: string | null) {
+    if (!user || !recipe || isUpdatingFolder) {
+      return;
+    }
+
+    if (recipe.folder_id === nextFolderId) {
+      setIsFolderSheetOpen(false);
+      return;
+    }
+
+    const previousRecipe = recipe;
+    setRecipe({ ...recipe, folder_id: nextFolderId });
+    setIsFolderSheetOpen(false);
+    setIsUpdatingFolder(true);
+
+    try {
+      const updated = await updateRecipeFolder({
+        recipeId: recipe.id,
+        userId: user.id,
+        folderId: nextFolderId,
+      });
+      setRecipe(updated);
+    } catch (error) {
+      console.error("Failed to update recipe folder:", error);
+      setRecipe(previousRecipe);
+    } finally {
+      setIsUpdatingFolder(false);
+    }
+  }
+
+  async function handleCreateAndAssignFolder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = newFolderName.trim();
+    if (!user || !recipe || !trimmed || isCreatingFolder) {
+      return;
+    }
+
+    setIsCreatingFolder(true);
+    try {
+      const created = await createUserFolder({
+        userId: user.id,
+        name: trimmed,
+      });
+      setFolders((prev) => [created, ...prev]);
+
+      const updated = await updateRecipeFolder({
+        recipeId: recipe.id,
+        userId: user.id,
+        folderId: created.id,
+      });
+      setRecipe(updated);
+      setNewFolderName("");
+      setIsNewFolderOpen(false);
+    } catch (error) {
+      console.error("Failed to create folder:", error);
+    } finally {
+      setIsCreatingFolder(false);
+    }
   }
 
   async function handleConfirmDelete() {
@@ -129,7 +224,7 @@ export function RecipeDetailView() {
         <div className="aspect-video w-full animate-pulse bg-placeholder" />
         <div className="px-5 pt-6">
           <div className="h-7 w-2/3 animate-pulse rounded bg-placeholder" />
-          <div className="mt-3 h-4 w-28 animate-pulse rounded bg-placeholder" />
+          <div className="mx-auto mt-3 h-7 w-24 animate-pulse rounded-full bg-placeholder" />
         </div>
       </div>
     );
@@ -177,6 +272,10 @@ export function RecipeDetailView() {
     (isYouTubeVideo && recipe.video_id
       ? toCanonicalYouTubeUrl(recipe.video_id)
       : null);
+  const currentFolder = recipe.folder_id
+    ? (folders.find((item) => item.id === recipe.folder_id) ?? null)
+    : null;
+  const folderChipLabel = currentFolder?.name ?? "폴더 없음";
 
   return (
     <div className="flex flex-1 flex-col bg-background">
@@ -246,15 +345,28 @@ export function RecipeDetailView() {
           {recipe.name}
         </h1>
 
-        {sourceUrl && (
-          <a
-            href={sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 inline-flex w-fit text-sm text-muted underline underline-offset-4"
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            disabled={isUpdatingFolder}
+            onClick={() => setIsFolderSheetOpen(true)}
+            className="max-w-full truncate rounded-full border border-line bg-background px-3.5 py-1.5 text-xs font-medium text-foreground disabled:opacity-50"
           >
-            원본 보기
-          </a>
+            {folderChipLabel}
+          </button>
+        </div>
+
+        {sourceUrl && (
+          <div className="mt-2.5 flex justify-center">
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-fit text-sm text-muted underline underline-offset-4"
+            >
+              원본 보기
+            </a>
+          </div>
         )}
 
         <section className="mt-8">
@@ -348,6 +460,116 @@ export function RecipeDetailView() {
           </button>
         </div>
       </main>
+
+      {isFolderSheetOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35"
+          onClick={() => setIsFolderSheetOpen(false)}
+        >
+          <div
+            className="w-full max-w-[430px] rounded-t-2xl bg-background px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(31,26,23,0.12)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold tracking-tight text-foreground">
+              폴더
+            </h2>
+
+            <div className="mt-3 max-h-[55dvh] overflow-y-auto divide-y divide-line">
+              <button
+                type="button"
+                onClick={() => void handleSelectFolder(null)}
+                className="flex w-full items-center justify-between py-3.5 text-left text-[15px] font-medium text-foreground"
+              >
+                <span>폴더 없음</span>
+                {recipe.folder_id === null && (
+                  <CheckMarkIcon className="h-5 w-5 shrink-0 text-tomato" />
+                )}
+              </button>
+
+              {folders.map((folder) => {
+                const isSelected = recipe.folder_id === folder.id;
+                return (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    onClick={() => void handleSelectFolder(folder.id)}
+                    className="flex w-full items-center justify-between gap-3 py-3.5 text-left text-[15px] font-medium text-foreground"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {folder.name}
+                    </span>
+                    {isSelected && (
+                      <CheckMarkIcon className="h-5 w-5 shrink-0 text-tomato" />
+                    )}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFolderSheetOpen(false);
+                  setNewFolderName("");
+                  setIsNewFolderOpen(true);
+                }}
+                className="flex w-full items-center py-3.5 text-left text-[15px] font-semibold text-tomato"
+              >
+                + 새 폴더
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isNewFolderOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-6"
+          onClick={() => {
+            if (!isCreatingFolder) {
+              setIsNewFolderOpen(false);
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-[320px] rounded-2xl bg-background p-6 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="text-base font-bold tracking-tight text-foreground">
+              새 폴더
+            </h2>
+
+            <form onSubmit={handleCreateAndAssignFolder} className="mt-4">
+              <input
+                type="text"
+                value={newFolderName}
+                onChange={(event) => setNewFolderName(event.target.value)}
+                placeholder="폴더 이름"
+                autoFocus
+                disabled={isCreatingFolder}
+                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+              />
+
+              <div className="mt-4 flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={isCreatingFolder}
+                  onClick={() => setIsNewFolderOpen(false)}
+                  className="flex-1 rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground disabled:opacity-40"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={!newFolderName.trim() || isCreatingFolder}
+                  className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+                >
+                  저장
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {isDeleteDialogOpen && (
         <div
