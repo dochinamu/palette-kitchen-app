@@ -1,5 +1,10 @@
 import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
-import type { ExtractedRecipe, Recipe, RecipeIngredient } from "@/types/recipe";
+import type {
+  ExtractedRecipe,
+  Recipe,
+  RecipeIngredient,
+  RecipeSource,
+} from "@/types/recipe";
 
 function parseIngredients(value: unknown): RecipeIngredient[] {
   if (!Array.isArray(value)) {
@@ -39,12 +44,21 @@ function parseSteps(value: unknown): string[] {
     .filter((step) => step.length > 0);
 }
 
+function parseSource(value: unknown): RecipeSource {
+  if (value === "youtube" || value === "image" || value === "manual") {
+    return value;
+  }
+  return "youtube";
+}
+
 export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
   return {
     id: String(row.id ?? ""),
     user_id: String(row.user_id ?? ""),
     video_url: typeof row.video_url === "string" ? row.video_url : null,
     video_id: typeof row.video_id === "string" ? row.video_id : null,
+    photo_url: typeof row.photo_url === "string" ? row.photo_url : null,
+    source: parseSource(row.source),
     name: typeof row.name === "string" ? row.name : null,
     start_seconds:
       typeof row.start_seconds === "number" && Number.isFinite(row.start_seconds)
@@ -53,6 +67,7 @@ export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
     ingredients: parseIngredients(row.ingredients),
     steps: parseSteps(row.steps),
     created_at: typeof row.created_at === "string" ? row.created_at : "",
+    updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
   };
 }
 
@@ -102,6 +117,7 @@ export async function saveUserRecipes(params: {
     user_id: activeUserId,
     video_url: params.videoUrl,
     video_id: params.videoId,
+    source: "youtube" as const,
     name: recipe.name,
     start_seconds: recipe.start_seconds,
     ingredients: recipe.ingredients,

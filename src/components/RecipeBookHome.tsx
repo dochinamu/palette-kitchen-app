@@ -89,9 +89,14 @@ export function RecipeBookHome() {
         ) : (
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
             {visibleRecipes.map((recipe) => {
-              const showThumbnail =
-                Boolean(recipe.video_id) &&
-                videoIdCounts.get(recipe.video_id as string) === 1;
+              const photoUrl = recipe.photo_url?.trim() || null;
+              const youtubeThumbnailUrl =
+                !photoUrl &&
+                recipe.video_id &&
+                videoIdCounts.get(recipe.video_id) === 1
+                  ? `https://i.ytimg.com/vi/${recipe.video_id}/hqdefault.jpg`
+                  : null;
+              const cardImageUrl = photoUrl ?? youtubeThumbnailUrl;
 
               return (
                 <Link
@@ -101,14 +106,14 @@ export function RecipeBookHome() {
                 >
                   <div
                     className={`relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-line ${
-                      showThumbnail
+                      cardImageUrl
                         ? "bg-placeholder"
                         : "flex items-center justify-center bg-tomato-light"
                     }`}
                   >
-                    {showThumbnail && recipe.video_id ? (
+                    {cardImageUrl ? (
                       <Image
-                        src={`https://i.ytimg.com/vi/${recipe.video_id}/hqdefault.jpg`}
+                        src={cardImageUrl}
                         alt={recipe.name ?? ""}
                         fill
                         unoptimized
