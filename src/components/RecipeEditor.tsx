@@ -1,0 +1,531 @@
+"use client";
+
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import Image from "next/image";
+import { useParams, useRouter } from "next/navigation";
+import { useAuth } from "@/components/AnonymousAuthProvider";
+import { deleteRecipePhotoByUrl, uploadRecipePhoto } from "@/lib/photo";
+import {
+  createManualRecipe,
+  fetchRecipeById,
+  updateUserRecipe,
+} from "@/lib/recipes";
+import type { Recipe, RecipeIngredient } from "@/types/recipe";
+
+interface IngredientDraft {
+  id: string;
+  name: string;
+  amount: string;
+}
+
+interface StepDraft {
+  id: string;
+  text: string;
+}
+
+function makeDraftId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function createEmptyIngredient(): IngredientDraft {
+  return { id: makeDraftId(), name: "", amount: "" };
+}
+
+function createEmptyStep(): StepDraft {
+  return { id: makeDraftId(), text: "" };
+}
+
+function CloseIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M6 6L18 18M18 6L6 18"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+interface RecipeEditorFormProps {
+  mode: "create" | "edit";
+  initialRecipe?: Recipe | null;
+}
+
+function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const initialPhotoUrl = initialRecipe?.photo_url ?? null;
+  const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl);
+  const [name, setName] = useState<string>(initialRecipe?.name ?? "");
+  const [ingredients, setIngredients] = useState<IngredientDraft[]>(() => {
+    if (initialRecipe && initialRecipe.ingredients.length > 0) {
+      return initialRecipe.ingredients.map((item) => ({
+        id: makeDraftId(),
+        name: item.name,
+        amount: item.amount ?? "",
+      }));
+    }
+    return [createEmptyIngredient()];
+  });
+  const [steps, setSteps] = useState<StepDraft[]>(() => {
+    if (initialRecipe && initialRecipe.steps.length > 0) {
+      return initialRecipe.steps.map((text) => ({
+        id: makeDraftId(),
+        text,
+      }));
+    }
+    return [createEmptyStep()];
+  });
+
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const uploadedUrlsRef = useRef<string[]>([]);
+
+  const title = mode === "create" ? "직접 입력" : "레시피 고치기";
+  const canSave = name.trim().length > 0 && !isUploadingPhoto && !isSaving;
+
+  function openPhotoPicker() {
+    if (isUploadingPhoto || isSaving) {
+      return;
+    }
+    fileInputRef.current?.click();
+  }
+
+  async function handlePhotoSelected(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    setErrorMessage("");
+
+    try {
+      const { publicUrl } = await uploadRecipePhoto(file, user?.id);
+      const previousUrl = photoUrl;
+      uploadedUrlsRef.current.push(publicUrl);
+      setPhotoUrl(publicUrl);
+
+      if (previousUrl && previousUrl !== initialPhotoUrl) {
+        void deleteRecipePhotoByUrl(previousUrl);
+      }
+    } catch (error) {
+      console.error("Failed to upload recipe photo:", error);
+      setErrorMessage("사진을 올리지 못했어요");
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  }
+
+  function handleRemovePhoto() {
+    if (isUploadingPhoto || isSaving) {
+      return;
+    }
+    const previousUrl = photoUrl;
+    setPhotoUrl(null);
+
+    if (previousUrl && previousUrl !== initialPhotoUrl) {
+      void deleteRecipePhotoByUrl(previousUrl);
+    }
+  }
+
+  function handleCancel() {
+    for (const uploadedUrl of uploadedUrlsRef.current) {
+      void deleteRecipePhotoByUrl(uploadedUrl);
+    }
+    uploadedUrlsRef.current = [];
+
+    if (mode === "edit" && initialRecipe) {
+      router.push(`/recipe/${initialRecipe.id}`);
+    } else {
+      router.push("/");
+    }
+  }
+
+  function handleIngredientChange(
+    id: string,
+    field: "name" | "amount",
+    value: string,
+  ) {
+    setIngredients((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)),
+    );
+  }
+
+  function handleRemoveIngredient(id: string) {
+    setIngredients((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  function handleAddIngredient() {
+    setIngredients((prev) => [...prev, createEmptyIngredient()]);
+  }
+
+  function handleStepChange(id: string, value: string) {
+    setSteps((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, text: value } : item)),
+    );
+  }
+
+  function handleRemoveStep(id: string) {
+    setSteps((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  function handleAddStep() {
+    setSteps((prev) => [...prev, createEmptyStep()]);
+  }
+
+  async function handleSave() {
+    const trimmedName = name.trim();
+    if (!trimmedName || isUploadingPhoto || isSaving) {
+      return;
+    }
+
+    const cleanedIngredients: RecipeIngredient[] = ingredients
+      .map((item) => ({
+        name: item.name.trim(),
+        amount: item.amount.trim() ? item.amount.trim() : null,
+      }))
+      .filter((item) => item.name.length > 0);
+
+    const cleanedSteps: string[] = steps
+      .map((item) => item.text.trim())
+      .filter((text) => text.length > 0);
+
+    setIsSaving(true);
+    setErrorMessage("");
+
+    try {
+      let savedRecipe: Recipe;
+
+      if (mode === "edit" && initialRecipe && user) {
+        savedRecipe = await updateUserRecipe({
+          recipeId: initialRecipe.id,
+          userId: user.id,
+          name: trimmedName,
+          photoUrl,
+          ingredients: cleanedIngredients,
+          steps: cleanedSteps,
+        });
+
+        if (initialPhotoUrl && initialPhotoUrl !== photoUrl) {
+          void deleteRecipePhotoByUrl(initialPhotoUrl);
+        }
+      } else {
+        savedRecipe = await createManualRecipe({
+          userId: user?.id,
+          name: trimmedName,
+          photoUrl,
+          ingredients: cleanedIngredients,
+          steps: cleanedSteps,
+        });
+      }
+
+      uploadedUrlsRef.current = [];
+      router.replace(`/recipe/${savedRecipe.id}`);
+    } catch (error) {
+      console.error("Failed to save recipe:", error);
+      setErrorMessage("레시피를 저장하지 못했어요");
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-1 flex-col bg-background">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-background px-4 py-3.5">
+        <button
+          type="button"
+          onClick={handleCancel}
+          disabled={isSaving}
+          className="px-1 py-1 text-sm font-medium text-foreground disabled:opacity-40"
+        >
+          취소
+        </button>
+
+        <h1 className="text-base font-bold tracking-tight text-foreground">
+          {title}
+        </h1>
+
+        <button
+          type="button"
+          onClick={() => void handleSave()}
+          disabled={!canSave}
+          className="px-1 py-1 text-sm font-semibold text-tomato transition-opacity disabled:opacity-40"
+        >
+          저장
+        </button>
+      </header>
+
+      <main className="flex flex-1 flex-col px-5 pt-5 pb-12">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={(event) => void handlePhotoSelected(event)}
+          className="hidden"
+        />
+
+        {photoUrl ? (
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-line bg-placeholder">
+            <Image
+              src={photoUrl}
+              alt={name || ""}
+              fill
+              unoptimized
+              className="object-cover"
+            />
+            <div className="absolute right-3 bottom-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={openPhotoPicker}
+                disabled={isUploadingPhoto || isSaving}
+                className="rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm disabled:opacity-40"
+              >
+                바꾸기
+              </button>
+              <button
+                type="button"
+                onClick={handleRemovePhoto}
+                disabled={isUploadingPhoto || isSaving}
+                className="rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm disabled:opacity-40"
+              >
+                빼기
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={openPhotoPicker}
+            disabled={isUploadingPhoto || isSaving}
+            className="flex aspect-[4/3] w-full items-center justify-center rounded-xl bg-placeholder text-sm font-medium text-muted disabled:opacity-60"
+          >
+            사진 추가
+          </button>
+        )}
+
+        {errorMessage && (
+          <p className="mt-3 text-xs text-tomato">{errorMessage}</p>
+        )}
+
+        <div className="mt-5">
+          <input
+            type="text"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="레시피 이름"
+            disabled={isSaving}
+            className="w-full rounded-xl border border-line bg-background px-3.5 py-3 text-base font-medium text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+          />
+        </div>
+
+        <section className="mt-8">
+          <h2 className="text-base font-bold tracking-tight text-foreground">
+            재료
+          </h2>
+
+          <div className="mt-3 flex flex-col gap-2.5">
+            {ingredients.map((item) => (
+              <div key={item.id} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={item.name}
+                  onChange={(event) =>
+                    handleIngredientChange(item.id, "name", event.target.value)
+                  }
+                  placeholder="재료"
+                  disabled={isSaving}
+                  className="min-w-0 flex-1 rounded-xl border border-line bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={item.amount}
+                  onChange={(event) =>
+                    handleIngredientChange(
+                      item.id,
+                      "amount",
+                      event.target.value,
+                    )
+                  }
+                  placeholder="양"
+                  disabled={isSaving}
+                  className="w-24 shrink-0 rounded-xl border border-line bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveIngredient(item.id)}
+                  disabled={isSaving}
+                  aria-label="재료 지우기"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted"
+                >
+                  <CloseIcon className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleAddIngredient}
+            disabled={isSaving}
+            className="mt-3 text-sm font-semibold text-tomato"
+          >
+            재료 추가
+          </button>
+        </section>
+
+        <section className="mt-8">
+          <h2 className="text-base font-bold tracking-tight text-foreground">
+            만드는 법
+          </h2>
+
+          <div className="mt-3 flex flex-col gap-3">
+            {steps.map((step, index) => (
+              <div key={step.id} className="flex items-start gap-2.5">
+                <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+                  {index + 1}
+                </span>
+                <textarea
+                  rows={2}
+                  value={step.text}
+                  onChange={(event) =>
+                    handleStepChange(step.id, event.target.value)
+                  }
+                  disabled={isSaving}
+                  className="min-w-0 flex-1 resize-y rounded-xl border border-line bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveStep(step.id)}
+                  disabled={isSaving}
+                  aria-label="순서 지우기"
+                  className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted"
+                >
+                  <CloseIcon className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleAddStep}
+            disabled={isSaving}
+            className="mt-3 text-sm font-semibold text-tomato"
+          >
+            순서 추가
+          </button>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+export function NewRecipeEditor() {
+  return <RecipeEditorForm mode="create" />;
+}
+
+export function EditRecipeEditor() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const { user, isReady } = useAuth();
+  const recipeId = typeof params?.id === "string" ? params.id : "";
+
+  const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const currentKey = user && recipeId ? `${user.id}:${recipeId}` : null;
+
+  useEffect(() => {
+    if (!isReady || !user || !recipeId) {
+      return;
+    }
+
+    let active = true;
+    const key = `${user.id}:${recipeId}`;
+
+    fetchRecipeById(recipeId, user.id)
+      .then((found) => {
+        if (active) {
+          setRecipe(found);
+          setLoadedKey(key);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to fetch recipe for edit:", error);
+        if (active) {
+          setRecipe(null);
+          setLoadedKey(key);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isReady, user, recipeId]);
+
+  const isLoading =
+    !isReady || (currentKey !== null && loadedKey !== currentKey);
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 flex-col bg-background">
+        <header className="flex items-center justify-between border-b border-line px-4 py-3.5">
+          <span className="text-sm font-medium text-muted">취소</span>
+          <span className="text-base font-bold text-foreground">
+            레시피 고치기
+          </span>
+          <span className="text-sm font-semibold text-tomato opacity-40">
+            저장
+          </span>
+        </header>
+        <div className="px-5 pt-5">
+          <div className="aspect-[4/3] w-full animate-pulse rounded-xl bg-placeholder" />
+          <div className="mt-5 h-12 w-full animate-pulse rounded-xl bg-placeholder" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!recipe) {
+    return (
+      <div className="flex flex-1 flex-col bg-background">
+        <header className="flex items-center justify-between border-b border-line px-4 py-3.5">
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="px-1 py-1 text-sm font-medium text-foreground"
+          >
+            취소
+          </button>
+          <span className="text-base font-bold text-foreground">
+            레시피 고치기
+          </span>
+          <span className="w-8" />
+        </header>
+        <main className="flex flex-1 items-center justify-center px-5 pb-20 text-center">
+          <p className="text-[15px] font-medium text-foreground">
+            레시피를 찾을 수 없어요
+          </p>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <RecipeEditorForm key={recipe.id} mode="edit" initialRecipe={recipe} />
+  );
+}

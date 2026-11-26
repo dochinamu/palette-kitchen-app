@@ -184,3 +184,82 @@ export async function deleteUserRecipe(
     throw error;
   }
 }
+
+export async function createManualRecipe(params: {
+  userId?: string | null;
+  name: string;
+  photoUrl: string | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+}): Promise<Recipe> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  let activeUserId = params.userId ?? null;
+  if (!activeUserId) {
+    const anonymousUser = await ensureAnonymousSession();
+    activeUserId = anonymousUser?.id ?? null;
+  }
+
+  if (!activeUserId) {
+    throw new Error("Anonymous user session is unavailable.");
+  }
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .insert({
+      user_id: activeUserId,
+      video_url: null,
+      video_id: null,
+      photo_url: params.photoUrl,
+      source: "manual",
+      name: params.name,
+      start_seconds: null,
+      ingredients: params.ingredients,
+      steps: params.steps,
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return normalizeRecipeRow(data as Record<string, unknown>);
+}
+
+export async function updateUserRecipe(params: {
+  recipeId: string;
+  userId: string;
+  name: string;
+  photoUrl: string | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+}): Promise<Recipe> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .update({
+      name: params.name,
+      photo_url: params.photoUrl,
+      ingredients: params.ingredients,
+      steps: params.steps,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", params.recipeId)
+    .eq("user_id", params.userId)
+    .select("*")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return normalizeRecipeRow(data as Record<string, unknown>);
+}
