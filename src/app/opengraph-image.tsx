@@ -14,9 +14,9 @@ const HEADLINE_LINE_2 = "오늘 저녁이 돼요";
 const BRAND_NAME = "Palette Kitchen";
 
 export default async function Image() {
-  const [koreanFont, snigletFont] = await Promise.all([
+  const [koreanFont, fredokaFont] = await Promise.all([
     readFile(join(process.cwd(), "src/app/og-fonts/noto-sans-kr-bold.ttf")),
-    readFile(join(process.cwd(), "src/app/og-fonts/sniglet-extrabold.ttf")),
+    readFile(join(process.cwd(), "src/app/og-fonts/fredoka-semibold.ttf")),
   ]);
 
   return new ImageResponse(
@@ -57,8 +57,8 @@ export default async function Image() {
           <div
             style={{
               marginTop: 28,
-              fontFamily: "Sniglet",
-              fontWeight: 800,
+              fontFamily: "Fredoka",
+              fontWeight: 600,
               fontSize: 44,
               color: "#D9483D",
               letterSpacing: "-0.01em",
@@ -126,10 +126,10 @@ export default async function Image() {
           weight: 700,
         },
         {
-          name: "Sniglet",
-          data: snigletFont,
+          name: "Fredoka",
+          data: fredokaFont,
           style: "normal",
-          weight: 800,
+          weight: 600,
         },
       ],
     }

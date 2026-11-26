@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { sniglet } from "@/app/fonts";
+import { fredoka } from "@/app/fonts";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
@@ -204,7 +204,7 @@ export function RecipeBookHome() {
     <div className="relative flex flex-1 flex-col bg-background">
       <header className="px-5 pt-7 pb-4">
         <h1
-          className={`${sniglet.className} text-[30px] leading-tight font-extrabold tracking-tight text-[#D9483D]`}
+          className={`${fredoka.className} text-[30px] leading-tight font-semibold tracking-tight text-[#D9483D]`}
         >
           Palette Kitchen
         </h1>

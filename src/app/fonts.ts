@@ -1,8 +1,8 @@
-import { Sniglet } from "next/font/google";
+import { Fredoka } from "next/font/google";
 
-export const sniglet = Sniglet({
+export const fredoka = Fredoka({
   subsets: ["latin"],
-  weight: "800",
-  variable: "--font-sniglet",
+  weight: "600",
+  variable: "--font-fredoka",
   display: "swap",
 });
