@@ -38,3 +38,13 @@ export interface ReadRecipesResponse {
   video_url: string;
   recipes: ExtractedRecipe[];
 }
+
+export interface ExtractedImageRecipe {
+  name: string;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+}
+
+export interface ReadImageRecipesResponse {
+  recipes: ExtractedImageRecipe[];
+}

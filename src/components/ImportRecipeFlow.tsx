@@ -6,15 +6,40 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
 } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
-import { extractRecentFolders, saveUserRecipes } from "@/lib/recipes";
-import type { ReadRecipesResponse, Recipe } from "@/types/recipe";
+import {
+  deleteRecipePhotoByUrl,
+  resizeImageToMaxSide,
+  uploadRecipePhoto,
+} from "@/lib/photo";
+import {
+  extractRecentFolders,
+  saveImageRecipes,
+  saveUserRecipes,
+} from "@/lib/recipes";
+import type {
+  ReadImageRecipesResponse,
+  ReadRecipesResponse,
+  Recipe,
+} from "@/types/recipe";
 
 type FlowStep = "sheet" | "reading" | "error" | "select";
+type ImportMode = "youtube" | "image";
+
+type ImportResult =
+  | {
+      mode: "youtube";
+      data: ReadRecipesResponse;
+    }
+  | {
+      mode: "image";
+      data: ReadImageRecipesResponse;
+    };
 
 interface ImportRecipeFlowProps {
   isOpen: boolean;
@@ -25,6 +50,7 @@ interface ImportRecipeFlowProps {
 
 const PROGRESS_DURATION_MS = 10_000;
 const MAX_WAITING_PROGRESS = 90;
+const MAX_IMPORT_IMAGES = 5;
 
 function CheckIcon({ className }: { className?: string }) {
   return (
@@ -55,11 +81,13 @@ export function ImportRecipeFlow({
   const router = useRouter();
   const { user } = useAuth();
   const [step, setStep] = useState<FlowStep>("sheet");
+  const [mode, setMode] = useState<ImportMode>("youtube");
   const [url, setUrl] = useState("");
   const [submittedUrl, setSubmittedUrl] = useState("");
+  const [selectedImageFiles, setSelectedImageFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState("");
-  const [result, setResult] = useState<ReadRecipesResponse | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
   const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(
     () => new Set(),
   );
@@ -67,6 +95,7 @@ export function ImportRecipeFlow({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const progressTimerRef = useRef<number | null>(null);
   const finishTimerRef = useRef<number | null>(null);
@@ -87,8 +116,10 @@ export function ImportRecipeFlow({
     abortControllerRef.current = null;
     clearTimers();
     setStep("sheet");
+    setMode("youtube");
     setUrl("");
     setSubmittedUrl("");
+    setSelectedImageFiles([]);
     setProgress(0);
     setErrorMessage("");
     setResult(null);
@@ -123,12 +154,12 @@ export function ImportRecipeFlow({
 
   const duplicateIndexes = useMemo(() => {
     const duplicates = new Set<number>();
-    if (!result) {
+    if (!result || result.mode !== "youtube") {
       return duplicates;
     }
 
-    result.recipes.forEach((recipe, index) => {
-      const key = `${result.video_id}::${recipe.name.trim()}`;
+    result.data.recipes.forEach((recipe, index) => {
+      const key = `${result.data.video_id}::${recipe.name.trim()}`;
       if (existingRecipeKeys.has(key)) {
         duplicates.add(index);
       }
@@ -137,14 +168,18 @@ export function ImportRecipeFlow({
     return duplicates;
   }, [result, existingRecipeKeys]);
 
-  const selectableIndexes = useMemo(() => {
+  const foundRecipes = useMemo(() => {
     if (!result) {
       return [];
     }
-    return result.recipes
+    return result.data.recipes;
+  }, [result]);
+
+  const selectableIndexes = useMemo(() => {
+    return foundRecipes
       .map((_, index) => index)
       .filter((index) => !duplicateIndexes.has(index));
-  }, [result, duplicateIndexes]);
+  }, [foundRecipes, duplicateIndexes]);
 
   const selectedCount = useMemo(() => {
     let count = 0;
@@ -160,6 +195,20 @@ export function ImportRecipeFlow({
     selectableIndexes.length > 0 &&
     selectableIndexes.every((index) => selectedIndexes.has(index));
 
+  function startProgressBar() {
+    setProgress(0);
+    const startedAt = Date.now();
+    progressTimerRef.current = window.setInterval(() => {
+      const elapsed = Date.now() - startedAt;
+      const ratio = Math.min(elapsed / PROGRESS_DURATION_MS, 1);
+      setProgress(ratio * MAX_WAITING_PROGRESS);
+      if (ratio >= 1 && progressTimerRef.current !== null) {
+        window.clearInterval(progressTimerRef.current);
+        progressTimerRef.current = null;
+      }
+    }, 50);
+  }
+
   async function handlePaste() {
     try {
       const clipboardText = await navigator.clipboard.readText();
@@ -171,7 +220,7 @@ export function ImportRecipeFlow({
     }
   }
 
-  async function startReading(targetUrl: string) {
+  async function startReadingYouTube(targetUrl: string) {
     const trimmed = targetUrl.trim();
     if (!trimmed) {
       return;
@@ -183,24 +232,15 @@ export function ImportRecipeFlow({
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    setMode("youtube");
     setSubmittedUrl(trimmed);
+    setSelectedImageFiles([]);
     setErrorMessage("");
     setSaveError("");
     setResult(null);
     setSelectedIndexes(new Set());
-    setProgress(0);
     setStep("reading");
-
-    const startedAt = Date.now();
-    progressTimerRef.current = window.setInterval(() => {
-      const elapsed = Date.now() - startedAt;
-      const ratio = Math.min(elapsed / PROGRESS_DURATION_MS, 1);
-      setProgress(ratio * MAX_WAITING_PROGRESS);
-      if (ratio >= 1 && progressTimerRef.current !== null) {
-        window.clearInterval(progressTimerRef.current);
-        progressTimerRef.current = null;
-      }
-    }, 50);
+    startProgressBar();
 
     try {
       const response = await fetch("/api/read", {
@@ -247,7 +287,7 @@ export function ImportRecipeFlow({
       });
 
       setProgress(100);
-      setResult(data);
+      setResult({ mode: "youtube", data });
       setSelectedIndexes(initialSelected);
       finishTimerRef.current = window.setTimeout(() => {
         setStep("select");
@@ -263,9 +303,116 @@ export function ImportRecipeFlow({
     }
   }
 
+  async function startReadingImages(files: File[]) {
+    const picked = files.slice(0, MAX_IMPORT_IMAGES);
+    if (picked.length === 0) {
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    clearTimers();
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setMode("image");
+    setSelectedImageFiles(picked);
+    setSubmittedUrl("");
+    setErrorMessage("");
+    setSaveError("");
+    setResult(null);
+    setSelectedIndexes(new Set());
+    setStep("reading");
+    startProgressBar();
+
+    try {
+      const formData = new FormData();
+      const resizedBlobs = await Promise.all(
+        picked.map((file) => resizeImageToMaxSide(file, 1600)),
+      );
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      resizedBlobs.forEach((blob, index) => {
+        formData.append("images", blob, `image-${index + 1}.jpg`);
+      });
+
+      const response = await fetch("/api/read-images", {
+        method: "POST",
+        body: formData,
+        signal: controller.signal,
+      });
+
+      const data = (await response.json()) as
+        | ReadImageRecipesResponse
+        | { error?: string };
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      clearTimers();
+
+      if (!response.ok || "error" in data || !("recipes" in data)) {
+        const message =
+          "error" in data && typeof data.error === "string" && data.error.trim()
+            ? data.error
+            : "사진을 분석하는 중 문제가 생겼어요";
+        setErrorMessage(message);
+        setStep("error");
+        return;
+      }
+
+      if (!Array.isArray(data.recipes) || data.recipes.length === 0) {
+        setErrorMessage("이 사진에서 레시피를 찾지 못했어요");
+        setStep("error");
+        return;
+      }
+
+      const initialSelected = new Set<number>(
+        data.recipes.map((_, index) => index),
+      );
+
+      setProgress(100);
+      setResult({ mode: "image", data });
+      setSelectedIndexes(initialSelected);
+      finishTimerRef.current = window.setTimeout(() => {
+        setStep("select");
+      }, 280);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      clearTimers();
+      console.error("Failed to read recipes from images:", error);
+      setErrorMessage("사진을 분석하는 중 문제가 생겼어요");
+      setStep("error");
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void startReading(url);
+    void startReadingYouTube(url);
+  }
+
+  function handleImageInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const fileList = event.target.files;
+    const files = fileList ? Array.from(fileList) : [];
+    event.target.value = "";
+    if (files.length === 0) {
+      return;
+    }
+    void startReadingImages(files);
+  }
+
+  function handleRetry() {
+    if (mode === "image") {
+      void startReadingImages(selectedImageFiles);
+    } else {
+      void startReadingYouTube(submittedUrl);
+    }
   }
 
   function handleToggleAll() {
@@ -301,21 +448,51 @@ export function ImportRecipeFlow({
       return;
     }
 
-    const recipesToSave = result.recipes.filter(
-      (_, index) => selectedIndexes.has(index) && !duplicateIndexes.has(index),
-    );
-    if (recipesToSave.length === 0) {
-      return;
-    }
-
     setIsSaving(true);
     setSaveError("");
 
+    let uploadedPhotoUrl: string | null = null;
+
     try {
-      const saved = await saveUserRecipes({
+      if (result.mode === "youtube") {
+        const recipesToSave = result.data.recipes.filter(
+          (_, index) =>
+            selectedIndexes.has(index) && !duplicateIndexes.has(index),
+        );
+        if (recipesToSave.length === 0) {
+          setIsSaving(false);
+          return;
+        }
+
+        const saved = await saveUserRecipes({
+          userId: user?.id,
+          videoUrl: result.data.video_url,
+          videoId: result.data.video_id,
+          folder: selectedFolder,
+          recipes: recipesToSave,
+        });
+        onSaved(saved);
+        resetAndClose();
+        return;
+      }
+
+      const recipesToSave = result.data.recipes.filter((_, index) =>
+        selectedIndexes.has(index),
+      );
+      if (recipesToSave.length === 0) {
+        setIsSaving(false);
+        return;
+      }
+
+      const firstPhoto = selectedImageFiles[0];
+      if (firstPhoto) {
+        const uploaded = await uploadRecipePhoto(firstPhoto, user?.id);
+        uploadedPhotoUrl = uploaded.publicUrl;
+      }
+
+      const saved = await saveImageRecipes({
         userId: user?.id,
-        videoUrl: result.video_url,
-        videoId: result.video_id,
+        photoUrl: uploadedPhotoUrl,
         folder: selectedFolder,
         recipes: recipesToSave,
       });
@@ -323,6 +500,9 @@ export function ImportRecipeFlow({
       resetAndClose();
     } catch (error) {
       console.error("Failed to save recipes:", error);
+      if (uploadedPhotoUrl) {
+        void deleteRecipePhotoByUrl(uploadedPhotoUrl);
+      }
       setSaveError("레시피를 저장하지 못했어요");
       setIsSaving(false);
     }
@@ -342,6 +522,15 @@ export function ImportRecipeFlow({
           className="w-full max-w-[430px] rounded-t-2xl bg-background px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(31,26,23,0.12)]"
           onClick={(event) => event.stopPropagation()}
         >
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleImageInputChange}
+            className="hidden"
+          />
+
           <h2 className="text-lg font-bold tracking-tight text-foreground">
             레시피 가져오기
           </h2>
@@ -384,6 +573,7 @@ export function ImportRecipeFlow({
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
+              onClick={() => imageInputRef.current?.click()}
               className="w-full rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground"
             >
               이미지로 추가
@@ -405,6 +595,9 @@ export function ImportRecipeFlow({
   }
 
   if (step === "reading") {
+    const readingSubtitle =
+      mode === "image" ? `사진 ${selectedImageFiles.length}장` : submittedUrl;
+
     return (
       <div className="fixed inset-0 z-40 flex justify-center bg-background">
         <div className="flex h-full w-full max-w-[430px] flex-col bg-background">
@@ -445,7 +638,7 @@ export function ImportRecipeFlow({
             </div>
 
             <p className="mt-4 w-full truncate text-xs text-muted">
-              {submittedUrl}
+              {readingSubtitle}
             </p>
           </main>
         </div>
@@ -489,7 +682,7 @@ export function ImportRecipeFlow({
             <div className="mt-6 flex w-full flex-col gap-2.5">
               <button
                 type="button"
-                onClick={() => void startReading(submittedUrl)}
+                onClick={handleRetry}
                 className="w-full rounded-xl bg-tomato py-3.5 text-[15px] font-semibold text-white"
               >
                 다시 시도
@@ -508,7 +701,7 @@ export function ImportRecipeFlow({
     );
   }
 
-  const foundCount = result?.recipes.length ?? 0;
+  const foundCount = foundRecipes.length;
 
   return (
     <div className="fixed inset-0 z-40 flex justify-center bg-background">
@@ -568,7 +761,7 @@ export function ImportRecipeFlow({
 
         <main className="flex-1 overflow-y-auto px-5">
           <ul className="divide-y divide-line">
-            {result?.recipes.map((recipe, index) => {
+            {foundRecipes.map((recipe, index) => {
               const isDuplicate = duplicateIndexes.has(index);
               const isChecked = !isDuplicate && selectedIndexes.has(index);
               const previewIngredients = recipe.ingredients

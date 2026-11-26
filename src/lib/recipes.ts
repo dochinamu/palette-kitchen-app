@@ -1,5 +1,6 @@
 import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
 import type {
+  ExtractedImageRecipe,
   ExtractedRecipe,
   Recipe,
   RecipeIngredient,
@@ -162,6 +163,56 @@ export async function saveUserRecipes(params: {
     folder,
     name: recipe.name,
     start_seconds: recipe.start_seconds,
+    ingredients: recipe.ingredients,
+    steps: recipe.steps,
+  }));
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .insert(rows)
+    .select("*");
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) =>
+    normalizeRecipeRow(row as Record<string, unknown>),
+  );
+}
+
+export async function saveImageRecipes(params: {
+  userId?: string | null;
+  photoUrl: string | null;
+  folder?: string | null;
+  recipes: ExtractedImageRecipe[];
+}): Promise<Recipe[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  let activeUserId = params.userId ?? null;
+  if (!activeUserId) {
+    const anonymousUser = await ensureAnonymousSession();
+    activeUserId = anonymousUser?.id ?? null;
+  }
+
+  if (!activeUserId) {
+    throw new Error("Anonymous user session is unavailable.");
+  }
+
+  const folder = normalizeFolder(params.folder);
+
+  const rows = params.recipes.map((recipe) => ({
+    user_id: activeUserId,
+    video_url: null,
+    video_id: null,
+    photo_url: params.photoUrl,
+    source: "image" as const,
+    folder,
+    name: recipe.name,
+    start_seconds: null,
     ingredients: recipe.ingredients,
     steps: recipe.steps,
   }));
