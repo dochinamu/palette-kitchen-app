@@ -1,4 +1,8 @@
-import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
+import {
+  ensureAnonymousSession,
+  getSupabaseAccessToken,
+  getSupabaseClient,
+} from "@/lib/supabase";
 
 const BUCKET_NAME = "recipe-photos";
 const MAX_PHOTO_SIDE = 1600;
@@ -139,4 +143,43 @@ export async function deleteRecipePhotoByUrl(
   }
 
   await supabase.storage.from(BUCKET_NAME).remove([path]);
+}
+
+/**
+ * Copies a remote image URL (such as TikTok thumbnail_url or webpage og:image)
+ * into the user's recipe-photos bucket via the server route to avoid CORS issues.
+ */
+export async function copyExternalPhotoToStorage(
+  imageUrl: string | null | undefined,
+): Promise<string | null> {
+  const trimmed = imageUrl?.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  try {
+    const accessToken = await getSupabaseAccessToken();
+    if (!accessToken) {
+      return null;
+    }
+
+    const response = await fetch("/api/copy-photo", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ imageUrl: trimmed }),
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = (await response.json()) as { publicUrl?: unknown };
+    return typeof data.publicUrl === "string" ? data.publicUrl : null;
+  } catch (error) {
+    console.error("Failed to copy external photo:", error);
+    return null;
+  }
 }

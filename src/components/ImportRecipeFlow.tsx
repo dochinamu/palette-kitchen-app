@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
 import {
+  copyExternalPhotoToStorage,
   deleteRecipePhotoByUrl,
   resizeImageToMaxSide,
   uploadRecipePhoto,
@@ -506,13 +507,19 @@ export function ImportRecipeFlow({
           return;
         }
 
+        if (result.data.thumbnail_url) {
+          uploadedPhotoUrl = await copyExternalPhotoToStorage(
+            result.data.thumbnail_url,
+          );
+        }
+
         const saved = await saveImportedRecipes({
           userId: user?.id,
           source: result.data.source,
           sourceUrl: result.data.source_url,
           videoUrl: result.data.video_url ?? null,
           videoId: result.data.video_id ?? null,
-          photoUrl: null,
+          photoUrl: uploadedPhotoUrl,
           folderId: selectedFolderId,
           recipes: recipesToSave,
         });

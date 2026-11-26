@@ -8,6 +8,8 @@ export const maxDuration = 60;
 
 const INSTAGRAM_EMPTY_ERROR =
   "이 게시물에서 레시피를 찾지 못했어요. 화면을 캡처해서 사진으로 추가해 보세요";
+const TIKTOK_EMPTY_ERROR =
+  "이 영상에서 레시피를 찾지 못했어요. 화면을 캡처해서 사진으로 추가해 보세요";
 
 function decodeHtmlEntities(input: string): string {
   return input
@@ -91,6 +93,55 @@ async function fetchInstagramCaption(postUrl: string): Promise<string | null> {
     return caption.length > 0 ? caption : null;
   } catch (error) {
     console.error("[/api/import:instagram] oEmbed fetch failed:", error);
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function fetchTikTokOEmbed(videoUrl: string): Promise<{
+  title: string | null;
+  thumbnailUrl: string | null;
+} | null> {
+  const endpoint = `https://www.tiktok.com/oembed?url=${encodeURIComponent(videoUrl)}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15_000);
+
+  try {
+    const response = await fetch(endpoint, {
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => "");
+      console.error("[/api/import:tiktok] oEmbed error:", {
+        status: response.status,
+        body: errorText.slice(0, 300),
+      });
+      return null;
+    }
+
+    const payload = (await response.json()) as {
+      title?: unknown;
+      thumbnail_url?: unknown;
+    };
+
+    const title =
+      typeof payload.title === "string" && payload.title.trim().length > 0
+        ? payload.title.trim()
+        : null;
+    const thumbnailUrl =
+      typeof payload.thumbnail_url === "string" &&
+      /^https?:\/\//i.test(payload.thumbnail_url.trim())
+        ? payload.thumbnail_url.trim()
+        : null;
+
+    return { title, thumbnailUrl };
+  } catch (error) {
+    console.error("[/api/import:tiktok] oEmbed fetch failed:", error);
     return null;
   } finally {
     clearTimeout(timeoutId);
@@ -287,14 +338,50 @@ export async function POST(request: Request) {
   }
 
   if (classified.kind === "tiktok") {
-    return NextResponse.json(
-      {
-        error:
-          "이 영상에서 레시피를 찾지 못했어요. 화면을 캡처해서 사진으로 추가해 보세요",
-        suggestPhoto: true,
-      },
-      { status: 501 },
-    );
+    const oembed = await fetchTikTokOEmbed(classified.url);
+    if (!oembed?.title) {
+      await importGuard.record({
+        source: "tiktok",
+        input: classified.url,
+        recipeCount: 0,
+        ok: false,
+      });
+      return NextResponse.json(
+        { error: TIKTOK_EMPTY_ERROR, suggestPhoto: true },
+        { status: 422 },
+      );
+    }
+
+    const result = await readRecipesFromText(oembed.title, "[/api/import:tiktok]");
+    if (!result.ok) {
+      await importGuard.record({
+        source: "tiktok",
+        input: classified.url,
+        recipeCount: 0,
+        ok: false,
+      });
+      return NextResponse.json(
+        {
+          error: result.isEmptyResult ? TIKTOK_EMPTY_ERROR : result.error,
+          suggestPhoto: Boolean(result.isEmptyResult),
+        },
+        { status: result.status },
+      );
+    }
+
+    await importGuard.record({
+      source: "tiktok",
+      input: classified.url,
+      recipeCount: result.recipes.length,
+      ok: true,
+    });
+
+    return NextResponse.json({
+      source: "tiktok",
+      source_url: classified.url,
+      thumbnail_url: oembed.thumbnailUrl,
+      recipes: result.recipes,
+    });
   }
 
   if (classified.kind === "web") {
