@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
@@ -9,12 +9,20 @@ import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Folder, Recipe } from "@/types/recipe";
 
+function normalizeSearchText(text: string): string {
+  return text.replace(/\s+/g, "").toLowerCase();
+}
+
 export function RecipeBookHome() {
   const { user, isReady } = useAuth();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
+
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -74,6 +82,43 @@ export function RecipeBookHome() {
 
   const latestOverallRecipe = visibleRecipes[0] ?? null;
 
+  const normalizedQuery = useMemo(
+    () => normalizeSearchText(searchQuery),
+    [searchQuery],
+  );
+
+  const searchResults = useMemo(() => {
+    if (!normalizedQuery) {
+      return visibleRecipes;
+    }
+
+    const nameMatches: Recipe[] = [];
+    const ingredientMatches: Recipe[] = [];
+
+    for (const recipe of visibleRecipes) {
+      const normalizedName = normalizeSearchText(recipe.name ?? "");
+      if (normalizedName.includes(normalizedQuery)) {
+        nameMatches.push(recipe);
+        continue;
+      }
+
+      const hasIngredientMatch = recipe.ingredients.some((item) =>
+        normalizeSearchText(item.name).includes(normalizedQuery),
+      );
+      if (hasIngredientMatch) {
+        ingredientMatches.push(recipe);
+      }
+    }
+
+    return [...nameMatches, ...ingredientMatches];
+  }, [visibleRecipes, normalizedQuery]);
+
+  function handleCancelSearch() {
+    setSearchQuery("");
+    setIsSearching(false);
+    searchInputRef.current?.blur();
+  }
+
   async function handleCreateFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newFolderName.trim();
@@ -99,13 +144,64 @@ export function RecipeBookHome() {
 
   return (
     <div className="relative flex flex-1 flex-col bg-background">
-      <header className="px-5 pt-7 pb-5">
+      <header className="px-5 pt-7 pb-4">
         <h1 className="font-logo text-[30px] leading-tight font-extrabold tracking-tight text-tomato">
           Palette Kitchen
         </h1>
+
+        <div className="mt-4 flex items-center gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-placeholder px-3.5 py-2.5 transition-colors focus-within:border-line focus-within:bg-background">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-4 w-4 shrink-0 text-muted"
+              aria-hidden="true"
+            >
+              <circle
+                cx="11"
+                cy="11"
+                r="7"
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+              <path
+                d="M16.5 16.5L21 21"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={searchQuery}
+              onFocus={() => setIsSearching(true)}
+              onClick={() => setIsSearching(true)}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
+                if (!isSearching) {
+                  setIsSearching(true);
+                }
+              }}
+              placeholder="레시피나 재료 검색"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted focus:outline-none"
+            />
+          </div>
+
+          {isSearching && (
+            <button
+              type="button"
+              onClick={handleCancelSearch}
+              className="shrink-0 px-1 py-1.5 text-sm font-medium text-foreground"
+            >
+              취소
+            </button>
+          )}
+        </div>
       </header>
 
-      <main className="flex flex-1 flex-col px-5 pb-28">
+      <main className="flex flex-1 flex-col px-5 pt-1 pb-28">
         {isLoading ? (
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
             {Array.from({ length: 4 }).map((_, index) => (
@@ -116,107 +212,135 @@ export function RecipeBookHome() {
               </div>
             ))}
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
-            <button
-              type="button"
-              onClick={() => {
-                setNewFolderName("");
-                setIsNewFolderOpen(true);
-              }}
-              className="group flex min-w-0 flex-col text-left"
-            >
-              <div className="flex aspect-square w-full items-center justify-center rounded-2xl border-[1.5px] border-tomato bg-background transition-colors group-active:bg-tomato-light">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-8 w-8 text-tomato"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M12 5V19M5 12H19"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-              <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
-                새 폴더
+        ) : isSearching ? (
+          searchResults.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
+              <p className="text-[15px] font-medium text-foreground">
+                검색 결과가 없어요
               </p>
-            </button>
-
-            <Link
-              href="/folder/all"
-              className="group flex min-w-0 flex-col"
-            >
-              <RecipeCover recipe={latestOverallRecipe} />
-              <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
-                전체
-              </p>
-              <p className="mt-0.5 text-xs text-muted">
-                레시피 {visibleRecipes.length}개
-              </p>
-            </Link>
-
-            {visibleFolders.map((folder) => {
-              const stats = folderStats.get(folder.id);
-              const count = stats?.count ?? 0;
-              const latestRecipe = stats?.latestRecipe ?? null;
-
-              return (
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
+              {searchResults.map((recipe) => (
                 <Link
-                  key={folder.id}
-                  href={`/folder/${folder.id}`}
+                  key={recipe.id}
+                  href={`/recipe/${recipe.id}`}
                   className="group flex min-w-0 flex-col"
                 >
-                  <RecipeCover recipe={latestRecipe} />
-                  <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
-                    {folder.name}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    레시피 {count}개
+                  <RecipeCover
+                    recipe={recipe}
+                    aspectClassName="aspect-[4/3]"
+                    roundedClassName="rounded-xl"
+                  />
+                  <p className="mt-2 line-clamp-2 break-words text-sm font-medium leading-snug text-foreground">
+                    {recipe.name}
                   </p>
                 </Link>
-              );
-            })}
-          </div>
-        )}
+              ))}
+            </div>
+          )
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewFolderName("");
+                  setIsNewFolderOpen(true);
+                }}
+                className="group flex min-w-0 flex-col text-left"
+              >
+                <div className="flex aspect-square w-full items-center justify-center rounded-2xl border-[1.5px] border-tomato bg-background transition-colors group-active:bg-tomato-light">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-8 w-8 text-tomato"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M12 5V19M5 12H19"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+                <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
+                  새 폴더
+                </p>
+              </button>
 
-        {!isLoading && visibleRecipes.length === 0 && (
-          <div className="mt-10 flex flex-1 flex-col items-center justify-center pb-8 text-center">
-            <p className="text-[15px] font-medium text-foreground">
-              저장한 레시피가 아직 없어요
-            </p>
-            <p className="mt-1.5 text-sm text-muted">
-              + 버튼을 눌러 유튜브 링크를 넣어 보세요
-            </p>
-          </div>
+              <Link href="/folder/all" className="group flex min-w-0 flex-col">
+                <RecipeCover recipe={latestOverallRecipe} />
+                <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
+                  전체
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  레시피 {visibleRecipes.length}개
+                </p>
+              </Link>
+
+              {visibleFolders.map((folder) => {
+                const stats = folderStats.get(folder.id);
+                const count = stats?.count ?? 0;
+                const latestRecipe = stats?.latestRecipe ?? null;
+
+                return (
+                  <Link
+                    key={folder.id}
+                    href={`/folder/${folder.id}`}
+                    className="group flex min-w-0 flex-col"
+                  >
+                    <RecipeCover recipe={latestRecipe} />
+                    <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
+                      {folder.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      레시피 {count}개
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {visibleRecipes.length === 0 && (
+              <div className="mt-10 flex flex-1 flex-col items-center justify-center pb-8 text-center">
+                <p className="text-[15px] font-medium text-foreground">
+                  저장한 레시피가 아직 없어요
+                </p>
+                <p className="mt-1.5 text-sm text-muted">
+                  + 버튼을 눌러 유튜브 링크를 넣어 보세요
+                </p>
+              </div>
+            )}
+          </>
         )}
       </main>
 
-      <button
-        type="button"
-        onClick={() => setIsImportOpen(true)}
-        aria-label="레시피 가져오기"
-        className="fixed bottom-6 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-tomato text-white shadow-[0_6px_18px_rgba(217,72,61,0.32)] transition-transform active:scale-95"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="h-6 w-6"
-          aria-hidden="true"
+      {!isSearching && (
+        <button
+          type="button"
+          onClick={() => setIsImportOpen(true)}
+          aria-label="레시피 가져오기"
+          className="fixed bottom-6 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-tomato text-white shadow-[0_6px_18px_rgba(217,72,61,0.32)] transition-transform active:scale-95"
         >
-          <path
-            d="M12 5V19M5 12H19"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-        </svg>
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-6 w-6"
+            aria-hidden="true"
+          >
+            <path
+              d="M12 5V19M5 12H19"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      )}
 
       <ImportRecipeFlow
         isOpen={isImportOpen}
