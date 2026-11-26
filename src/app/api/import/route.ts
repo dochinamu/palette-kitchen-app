@@ -415,8 +415,34 @@ export async function POST(request: Request) {
     });
   }
 
-  return NextResponse.json(
-    { error: "글에서 레시피를 읽는 기능은 준비 중이에요." },
-    { status: 501 },
+  const textPreview = classified.text.slice(0, 200);
+  const textResult = await readRecipesFromText(
+    classified.text,
+    "[/api/import:text]",
   );
+  if (!textResult.ok) {
+    await importGuard.record({
+      source: "text",
+      input: textPreview,
+      recipeCount: 0,
+      ok: false,
+    });
+    return NextResponse.json(
+      { error: textResult.error },
+      { status: textResult.status },
+    );
+  }
+
+  await importGuard.record({
+    source: "text",
+    input: textPreview,
+    recipeCount: textResult.recipes.length,
+    ok: true,
+  });
+
+  return NextResponse.json({
+    source: "text",
+    source_url: null,
+    recipes: textResult.recipes,
+  });
 }
