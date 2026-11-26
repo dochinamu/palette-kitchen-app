@@ -1,0 +1,65 @@
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+let browserClient: SupabaseClient | null = null;
+let anonymousSignInPromise: Promise<User | null> | null = null;
+
+export function getSupabaseClient(): SupabaseClient | null {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return null;
+  }
+
+  if (!browserClient) {
+    browserClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    });
+  }
+
+  return browserClient;
+}
+
+/**
+ * Ensures the visitor has an active Supabase session.
+ * If no session exists yet, signs in anonymously so subsequent reads/writes
+ * are scoped to that anonymous user's `user_id`.
+ */
+export async function ensureAnonymousSession(): Promise<User | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return null;
+  }
+
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+
+  if (sessionError) {
+    throw sessionError;
+  }
+
+  if (session?.user) {
+    return session.user;
+  }
+
+  if (!anonymousSignInPromise) {
+    anonymousSignInPromise = supabase.auth
+      .signInAnonymously()
+      .then(({ data, error }) => {
+        if (error) {
+          throw error;
+        }
+        return data.user ?? null;
+      })
+      .finally(() => {
+        anonymousSignInPromise = null;
+      });
+  }
+
+  return anonymousSignInPromise;
+}

@@ -1,0 +1,73 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import type { User } from "@supabase/supabase-js";
+import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
+
+interface AuthContextValue {
+  user: User | null;
+  isReady: boolean;
+}
+
+const AuthContext = createContext<AuthContextValue>({
+  user: null,
+  isReady: false,
+});
+
+export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [isReady, setIsReady] = useState(() => !getSupabaseClient());
+
+  useEffect(() => {
+    let active = true;
+    const supabase = getSupabaseClient();
+
+    if (!supabase) {
+      return;
+    }
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) {
+        setUser(session?.user ?? null);
+      }
+    });
+
+    ensureAnonymousSession()
+      .then((anonymousUser) => {
+        if (active) {
+          setUser(anonymousUser);
+        }
+      })
+      .catch((error) => {
+        console.error("Anonymous sign-in failed:", error);
+      })
+      .finally(() => {
+        if (active) {
+          setIsReady(true);
+        }
+      });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ user, isReady }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  return useContext(AuthContext);
+}
