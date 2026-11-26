@@ -12,6 +12,7 @@ import Link from "next/link";
 import { sniglet } from "@/app/fonts";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
+import { FolderCover } from "@/components/FolderCover";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
 import { RecipeCover } from "@/components/RecipeCover";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
@@ -106,17 +107,17 @@ export function RecipeBookHome() {
     [user, folders],
   );
 
-  const folderStats = useMemo(() => {
-    const map = new Map<string, { count: number; latestRecipe: Recipe | null }>();
+  const folderRecipesMap = useMemo(() => {
+    const map = new Map<string, Recipe[]>();
     for (const recipe of visibleRecipes) {
       if (!recipe.folder_id) {
         continue;
       }
-      const existing = map.get(recipe.folder_id);
-      if (!existing) {
-        map.set(recipe.folder_id, { count: 1, latestRecipe: recipe });
+      const list = map.get(recipe.folder_id);
+      if (list) {
+        list.push(recipe);
       } else {
-        existing.count += 1;
+        map.set(recipe.folder_id, [recipe]);
       }
     }
     return map;
@@ -406,7 +407,7 @@ export function RecipeBookHome() {
                   href="/folder/none"
                   className="group flex min-w-0 flex-col"
                 >
-                  <RecipeCover recipe={uncategorizedRecipes[0]} />
+                  <FolderCover recipes={uncategorizedRecipes} />
                   <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
                     폴더 없음
                   </p>
@@ -417,9 +418,7 @@ export function RecipeBookHome() {
               )}
 
               {visibleFolders.map((folder) => {
-                const stats = folderStats.get(folder.id);
-                const count = stats?.count ?? 0;
-                const latestRecipe = stats?.latestRecipe ?? null;
+                const folderRecipes = folderRecipesMap.get(folder.id) ?? [];
 
                 return (
                   <Link
@@ -427,12 +426,12 @@ export function RecipeBookHome() {
                     href={`/folder/${folder.id}`}
                     className="group flex min-w-0 flex-col"
                   >
-                    <RecipeCover recipe={latestRecipe} />
+                    <FolderCover recipes={folderRecipes} />
                     <p className="mt-2.5 truncate text-[15px] font-bold leading-snug text-foreground">
                       {folder.name}
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
-                      레시피 {count}개
+                      레시피 {folderRecipes.length}개
                     </p>
                   </Link>
                 );
