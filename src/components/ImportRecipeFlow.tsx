@@ -8,6 +8,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
 import { extractRecentFolders, saveUserRecipes } from "@/lib/recipes";
@@ -51,6 +52,7 @@ export function ImportRecipeFlow({
   onClose,
   onSaved,
 }: ImportRecipeFlowProps) {
+  const router = useRouter();
   const { user } = useAuth();
   const [step, setStep] = useState<FlowStep>("sheet");
   const [url, setUrl] = useState("");
@@ -372,6 +374,31 @@ export function ImportRecipeFlow({
               레시피 읽기
             </button>
           </form>
+
+          <div className="my-4 flex items-center gap-3">
+            <div className="h-px flex-1 bg-line" />
+            <span className="text-xs text-muted">또는</span>
+            <div className="h-px flex-1 bg-line" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              className="w-full rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground"
+            >
+              이미지로 추가
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetAndClose();
+                router.push("/recipe/new");
+              }}
+              className="w-full rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground"
+            >
+              직접 입력
+            </button>
+          </div>
         </div>
       </div>
     );
