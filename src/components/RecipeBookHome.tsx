@@ -310,7 +310,7 @@ export function RecipeBookHome() {
                   저장한 레시피가 아직 없어요
                 </p>
                 <p className="mt-1.5 text-sm text-muted">
-                  + 버튼을 눌러 유튜브 링크를 넣어 보세요
+                  + 버튼을 눌러 링크를 넣어 보세요
                 </p>
               </div>
             )}

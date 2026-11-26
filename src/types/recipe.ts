@@ -64,3 +64,20 @@ export interface ExtractedImageRecipe {
 export interface ReadImageRecipesResponse {
   recipes: ExtractedImageRecipe[];
 }
+
+export interface ImportedRecipeItem {
+  name: string;
+  start?: string;
+  start_seconds?: number | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+}
+
+export interface ImportApiResponse {
+  source: Exclude<RecipeSource, "manual" | "image">;
+  source_url: string | null;
+  video_id?: string | null;
+  video_url?: string | null;
+  thumbnail_url?: string | null;
+  recipes: ImportedRecipeItem[];
+}
