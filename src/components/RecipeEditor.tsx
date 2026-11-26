@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
+import { FolderPicker } from "@/components/FolderPicker";
 import { deleteRecipePhotoByUrl, uploadRecipePhoto } from "@/lib/photo";
 import {
   createManualRecipe,
   fetchRecipeById,
+  fetchUserFolders,
   updateUserRecipe,
 } from "@/lib/recipes";
 import type { Recipe, RecipeIngredient } from "@/types/recipe";
@@ -57,12 +59,37 @@ interface RecipeEditorFormProps {
 
 function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isReady } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const initialPhotoUrl = initialRecipe?.photo_url ?? null;
   const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl);
   const [name, setName] = useState<string>(initialRecipe?.name ?? "");
+  const [folder, setFolder] = useState<string | null>(
+    initialRecipe?.folder ?? null,
+  );
+  const [existingFolders, setExistingFolders] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!isReady || !user) {
+      return;
+    }
+
+    let active = true;
+    fetchUserFolders(user.id)
+      .then((list) => {
+        if (active) {
+          setExistingFolders(list);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to fetch folders:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isReady, user]);
   const nextIdRef = useRef<number>(
     Math.max(
       initialRecipe?.ingredients.length ?? 0,
@@ -222,6 +249,7 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
           userId: user.id,
           name: trimmedName,
           photoUrl,
+          folder,
           ingredients: cleanedIngredients,
           steps: cleanedSteps,
         });
@@ -234,6 +262,7 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
           userId: user?.id,
           name: trimmedName,
           photoUrl,
+          folder,
           ingredients: cleanedIngredients,
           steps: cleanedSteps,
         });
@@ -336,6 +365,15 @@ function RecipeEditorForm({ mode, initialRecipe }: RecipeEditorFormProps) {
             className="w-full rounded-xl border border-line bg-background px-3.5 py-3 text-base font-medium text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
           />
         </div>
+
+        <section className="mt-6">
+          <FolderPicker
+            folders={existingFolders}
+            value={folder}
+            onChange={setFolder}
+            disabled={isSaving}
+          />
+        </section>
 
         <section className="mt-8">
           <h2 className="text-base font-bold tracking-tight text-foreground">

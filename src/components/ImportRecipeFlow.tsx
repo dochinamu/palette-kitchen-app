@@ -9,7 +9,8 @@ import {
   type FormEvent,
 } from "react";
 import { useAuth } from "@/components/AnonymousAuthProvider";
-import { saveUserRecipes } from "@/lib/recipes";
+import { FolderPicker } from "@/components/FolderPicker";
+import { extractRecentFolders, saveUserRecipes } from "@/lib/recipes";
 import type { ReadRecipesResponse, Recipe } from "@/types/recipe";
 
 type FlowStep = "sheet" | "reading" | "error" | "select";
@@ -60,6 +61,7 @@ export function ImportRecipeFlow({
   const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(
     () => new Set(),
   );
+  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -89,6 +91,7 @@ export function ImportRecipeFlow({
     setErrorMessage("");
     setResult(null);
     setSelectedIndexes(new Set());
+    setSelectedFolder(null);
     setIsSaving(false);
     setSaveError("");
     onClose();
@@ -100,6 +103,11 @@ export function ImportRecipeFlow({
       clearTimers();
     };
   }, [clearTimers]);
+
+  const existingFolders = useMemo(
+    () => extractRecentFolders(existingRecipes),
+    [existingRecipes],
+  );
 
   const existingRecipeKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -306,6 +314,7 @@ export function ImportRecipeFlow({
         userId: user?.id,
         videoUrl: result.video_url,
         videoId: result.video_id,
+        folder: selectedFolder,
         recipes: recipesToSave,
       });
       onSaved(saved);
@@ -581,7 +590,15 @@ export function ImportRecipeFlow({
           </ul>
         </main>
 
-        <footer className="border-t border-line bg-background px-5 pt-3.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <footer className="border-t border-line bg-background px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="mb-4">
+            <FolderPicker
+              folders={existingFolders}
+              value={selectedFolder}
+              onChange={setSelectedFolder}
+              disabled={isSaving}
+            />
+          </div>
           {saveError && (
             <p className="mb-2.5 text-center text-xs text-tomato">
               {saveError}

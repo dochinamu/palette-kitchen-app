@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
-import { fetchUserRecipes } from "@/lib/recipes";
+import { extractRecentFolders, fetchUserRecipes } from "@/lib/recipes";
 import type { Recipe } from "@/types/recipe";
 
 export function RecipeBookHome() {
@@ -14,6 +14,7 @@ export function RecipeBookHome() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [activeFolder, setActiveFolder] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isReady || !user) {
@@ -46,6 +47,21 @@ export function RecipeBookHome() {
     [user, recipes],
   );
 
+  const folders = useMemo(
+    () => extractRecentFolders(visibleRecipes),
+    [visibleRecipes],
+  );
+
+  const selectedFolder =
+    activeFolder && folders.includes(activeFolder) ? activeFolder : null;
+
+  const displayedRecipes = useMemo(() => {
+    if (!selectedFolder) {
+      return visibleRecipes;
+    }
+    return visibleRecipes.filter((recipe) => recipe.folder === selectedFolder);
+  }, [visibleRecipes, selectedFolder]);
+
   const videoIdCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const recipe of visibleRecipes) {
@@ -65,6 +81,40 @@ export function RecipeBookHome() {
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
           레시피북
         </h1>
+
+        {!isLoading && folders.length > 0 && (
+          <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              onClick={() => setActiveFolder(null)}
+              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
+                selectedFolder === null
+                  ? "border-tomato bg-tomato font-semibold text-white"
+                  : "border-line bg-background font-medium text-foreground"
+              }`}
+            >
+              전체
+            </button>
+
+            {folders.map((folder) => {
+              const isSelected = selectedFolder === folder;
+              return (
+                <button
+                  key={folder}
+                  type="button"
+                  onClick={() => setActiveFolder(folder)}
+                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
+                    isSelected
+                      ? "border-tomato bg-tomato font-semibold text-white"
+                      : "border-line bg-background font-medium text-foreground"
+                  }`}
+                >
+                  {folder}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
 
       <main className="flex flex-1 flex-col px-5 pb-28">
@@ -77,7 +127,7 @@ export function RecipeBookHome() {
               </div>
             ))}
           </div>
-        ) : visibleRecipes.length === 0 ? (
+        ) : displayedRecipes.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
             <p className="text-[15px] font-medium text-foreground">
               저장한 레시피가 아직 없어요
@@ -88,7 +138,7 @@ export function RecipeBookHome() {
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
-            {visibleRecipes.map((recipe) => {
+            {displayedRecipes.map((recipe) => {
               const photoUrl = recipe.photo_url?.trim() || null;
               const youtubeThumbnailUrl =
                 !photoUrl &&

@@ -12,6 +12,7 @@ export interface Recipe {
   video_id: string | null;
   photo_url: string | null;
   source: RecipeSource;
+  folder: string | null;
   name: string | null;
   start_seconds: number | null;
   ingredients: RecipeIngredient[];

@@ -51,6 +51,14 @@ function parseSource(value: unknown): RecipeSource {
   return "youtube";
 }
 
+function normalizeFolder(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
   return {
     id: String(row.id ?? ""),
@@ -59,6 +67,7 @@ export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
     video_id: typeof row.video_id === "string" ? row.video_id : null,
     photo_url: typeof row.photo_url === "string" ? row.photo_url : null,
     source: parseSource(row.source),
+    folder: normalizeFolder(row.folder),
     name: typeof row.name === "string" ? row.name : null,
     start_seconds:
       typeof row.start_seconds === "number" && Number.isFinite(row.start_seconds)
@@ -69,6 +78,30 @@ export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
     created_at: typeof row.created_at === "string" ? row.created_at : "",
     updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
   };
+}
+
+/**
+ * Extracts distinct non-empty folder names ordered by most recently used.
+ */
+export function extractRecentFolders(recipes: Recipe[]): string[] {
+  const sorted = [...recipes].sort((a, b) => {
+    const aTime = Date.parse(a.updated_at || a.created_at || "") || 0;
+    const bTime = Date.parse(b.updated_at || b.created_at || "") || 0;
+    return bTime - aTime;
+  });
+
+  const seen = new Set<string>();
+  const folders: string[] = [];
+
+  for (const recipe of sorted) {
+    const folder = normalizeFolder(recipe.folder);
+    if (folder && !seen.has(folder)) {
+      seen.add(folder);
+      folders.push(folder);
+    }
+  }
+
+  return folders;
 }
 
 export async function fetchUserRecipes(userId: string): Promise<Recipe[]> {
@@ -92,10 +125,16 @@ export async function fetchUserRecipes(userId: string): Promise<Recipe[]> {
   );
 }
 
+export async function fetchUserFolders(userId: string): Promise<string[]> {
+  const recipes = await fetchUserRecipes(userId);
+  return extractRecentFolders(recipes);
+}
+
 export async function saveUserRecipes(params: {
   userId?: string | null;
   videoUrl: string;
   videoId: string;
+  folder?: string | null;
   recipes: ExtractedRecipe[];
 }): Promise<Recipe[]> {
   const supabase = getSupabaseClient();
@@ -113,11 +152,14 @@ export async function saveUserRecipes(params: {
     throw new Error("Anonymous user session is unavailable.");
   }
 
+  const folder = normalizeFolder(params.folder);
+
   const rows = params.recipes.map((recipe) => ({
     user_id: activeUserId,
     video_url: params.videoUrl,
     video_id: params.videoId,
     source: "youtube" as const,
+    folder,
     name: recipe.name,
     start_seconds: recipe.start_seconds,
     ingredients: recipe.ingredients,
@@ -189,6 +231,7 @@ export async function createManualRecipe(params: {
   userId?: string | null;
   name: string;
   photoUrl: string | null;
+  folder?: string | null;
   ingredients: RecipeIngredient[];
   steps: string[];
 }): Promise<Recipe> {
@@ -215,6 +258,7 @@ export async function createManualRecipe(params: {
       video_id: null,
       photo_url: params.photoUrl,
       source: "manual",
+      folder: normalizeFolder(params.folder),
       name: params.name,
       start_seconds: null,
       ingredients: params.ingredients,
@@ -235,6 +279,7 @@ export async function updateUserRecipe(params: {
   userId: string;
   name: string;
   photoUrl: string | null;
+  folder?: string | null;
   ingredients: RecipeIngredient[];
   steps: string[];
 }): Promise<Recipe> {
@@ -248,6 +293,7 @@ export async function updateUserRecipe(params: {
     .update({
       name: params.name,
       photo_url: params.photoUrl,
+      folder: normalizeFolder(params.folder),
       ingredients: params.ingredients,
       steps: params.steps,
       updated_at: new Date().toISOString(),
