@@ -100,11 +100,8 @@ export function RecipeBookHome() {
   return (
     <div className="relative flex flex-1 flex-col bg-background">
       <header className="px-5 pt-7 pb-5">
-        <p className="text-sm font-bold tracking-tight text-tomato">
+        <h1 className="font-logo text-[30px] leading-tight font-extrabold tracking-tight text-tomato">
           Palette Kitchen
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-          레시피북
         </h1>
       </header>
 
