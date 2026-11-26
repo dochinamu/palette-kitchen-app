@@ -18,3 +18,17 @@ export interface Recipe {
 export type NewRecipe = Omit<Recipe, "id" | "user_id" | "created_at"> & {
   user_id?: string;
 };
+
+export interface ExtractedRecipe {
+  name: string;
+  start: string;
+  start_seconds: number | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+}
+
+export interface ReadRecipesResponse {
+  video_id: string;
+  video_url: string;
+  recipes: ExtractedRecipe[];
+}
