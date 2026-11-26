@@ -121,3 +121,50 @@ export async function saveUserRecipes(params: {
     normalizeRecipeRow(row as Record<string, unknown>),
   );
 }
+
+export async function fetchRecipeById(
+  recipeId: string,
+  userId: string,
+): Promise<Recipe | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return null;
+  }
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .select("*")
+    .eq("id", recipeId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  return normalizeRecipeRow(data as Record<string, unknown>);
+}
+
+export async function deleteUserRecipe(
+  recipeId: string,
+  userId: string,
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const { error } = await supabase
+    .from("recipes")
+    .delete()
+    .eq("id", recipeId)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw error;
+  }
+}
