@@ -125,7 +125,7 @@ export function FolderPicker({
               : "border-line bg-background font-medium text-foreground"
           }`}
         >
-          없음
+          폴더 없음
         </button>
 
         {visibleFolders.map((folder) => {
@@ -165,7 +165,7 @@ export function FolderPicker({
               onClick={() => void handleConfirmNewFolder()}
               className="rounded-full bg-tomato px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40"
             >
-              확인
+              저장
             </button>
           </div>
         ) : (

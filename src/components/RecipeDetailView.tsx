@@ -203,7 +203,7 @@ export function RecipeDetailView() {
           href={`/recipe/${recipe.id}/edit`}
           className="rounded-full border border-line bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground"
         >
-          고치기
+          수정
         </Link>
       </header>
 
@@ -249,7 +249,7 @@ export function RecipeDetailView() {
             rel="noopener noreferrer"
             className="mt-2 inline-flex w-fit text-sm text-muted underline underline-offset-4"
           >
-            유튜브에서 보기
+            원본 영상 보기
           </a>
         )}
 
@@ -358,8 +358,11 @@ export function RecipeDetailView() {
             className="w-full max-w-[320px] rounded-2xl bg-background p-6 shadow-lg"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-center text-[15px] font-medium text-foreground">
-              이 레시피를 삭제할까요?
+            <p className="text-center text-[15px] font-semibold text-foreground">
+              레시피를 삭제할까요?
+            </p>
+            <p className="mt-1.5 text-center text-sm text-muted">
+              삭제한 레시피는 되돌릴 수 없어요.
             </p>
             <div className="mt-5 flex gap-2.5">
               <button

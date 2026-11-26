@@ -7,7 +7,7 @@ function EditRecipeFallback() {
       <header className="flex items-center justify-between border-b border-line px-4 py-3.5">
         <span className="text-sm font-medium text-muted">취소</span>
         <span className="text-base font-bold text-foreground">
-          레시피 고치기
+          레시피 수정
         </span>
         <span className="text-sm font-semibold text-tomato opacity-40">
           저장

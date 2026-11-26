@@ -6,7 +6,7 @@ function NewRecipeFallback() {
     <div className="flex flex-1 flex-col bg-background">
       <header className="flex items-center justify-between border-b border-line px-4 py-3.5">
         <span className="text-sm font-medium text-muted">취소</span>
-        <span className="text-base font-bold text-foreground">직접 입력</span>
+        <span className="text-base font-bold text-foreground">새 레시피</span>
         <span className="text-sm font-semibold text-tomato opacity-40">
           저장
         </span>

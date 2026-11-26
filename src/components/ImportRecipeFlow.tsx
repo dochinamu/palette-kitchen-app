@@ -544,7 +544,7 @@ export function ImportRecipeFlow({
                 inputMode="url"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder="유튜브 영상 링크를 붙여 주세요"
+                placeholder="유튜브 링크를 붙여넣어 주세요"
                 autoFocus
                 className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted focus:outline-none"
               />
@@ -578,7 +578,7 @@ export function ImportRecipeFlow({
               onClick={() => imageInputRef.current?.click()}
               className="w-full rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground"
             >
-              이미지로 추가
+              사진으로 추가
             </button>
             <button
               type="button"
@@ -836,7 +836,7 @@ export function ImportRecipeFlow({
             disabled={selectedCount === 0 || isSaving}
             className="w-full rounded-xl bg-tomato py-3.5 text-[15px] font-semibold text-white transition-opacity disabled:opacity-40"
           >
-            저장하기
+            저장
           </button>
         </footer>
       </div>

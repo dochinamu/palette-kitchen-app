@@ -297,21 +297,21 @@ export function FolderDetailView() {
                 onClick={handleOpenRename}
                 className="w-full py-3.5 text-center text-[15px] font-medium text-foreground"
               >
-                폴더 이름 바꾸기
+                폴더 이름 수정
               </button>
               <button
                 type="button"
                 onClick={handleOpenDelete}
                 className="w-full py-3.5 text-center text-[15px] font-medium text-tomato"
               >
-                폴더 지우기
+                폴더 삭제
               </button>
               <button
                 type="button"
                 onClick={() => setIsMenuOpen(false)}
                 className="w-full py-3.5 text-center text-[15px] font-medium text-muted"
               >
-                닫기
+                취소
               </button>
             </div>
           </div>
@@ -332,7 +332,7 @@ export function FolderDetailView() {
             onClick={(event) => event.stopPropagation()}
           >
             <h2 className="text-base font-bold tracking-tight text-foreground">
-              폴더 이름 바꾸기
+              폴더 이름 수정
             </h2>
 
             <form onSubmit={handleConfirmRename} className="mt-4">
@@ -360,7 +360,7 @@ export function FolderDetailView() {
                   disabled={!renameValue.trim() || isRenaming}
                   className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
                 >
-                  확인
+                  저장
                 </button>
               </div>
             </form>
@@ -381,8 +381,11 @@ export function FolderDetailView() {
             className="w-full max-w-[320px] rounded-2xl bg-background p-6 shadow-lg"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-center text-[15px] font-medium leading-relaxed text-foreground">
-              폴더를 지워도 안에 있는 레시피는 지워지지 않아요.
+            <p className="text-center text-[15px] font-semibold text-foreground">
+              폴더를 삭제할까요?
+            </p>
+            <p className="mt-1.5 text-center text-sm text-muted">
+              안에 있는 레시피는 삭제되지 않아요.
             </p>
             <div className="mt-5 flex gap-2.5">
               <button
@@ -399,7 +402,7 @@ export function FolderDetailView() {
                 onClick={() => void handleConfirmDelete()}
                 className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
               >
-                확인
+                삭제
               </button>
             </div>
           </div>

@@ -186,6 +186,17 @@ export function RecipeBookHome() {
             })}
           </div>
         )}
+
+        {!isLoading && visibleRecipes.length === 0 && (
+          <div className="mt-10 flex flex-1 flex-col items-center justify-center pb-8 text-center">
+            <p className="text-[15px] font-medium text-foreground">
+              저장한 레시피가 아직 없어요
+            </p>
+            <p className="mt-1.5 text-sm text-muted">
+              + 버튼을 눌러 유튜브 링크를 넣어 보세요
+            </p>
+          </div>
+        )}
       </main>
 
       <button
@@ -265,7 +276,7 @@ export function RecipeBookHome() {
                   disabled={!newFolderName.trim() || isCreatingFolder}
                   className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
                 >
-                  확인
+                  저장
                 </button>
               </div>
             </form>

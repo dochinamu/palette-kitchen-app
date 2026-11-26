@@ -222,6 +222,7 @@ function SortableStepRow({
         rows={2}
         value={step.text}
         onChange={(event) => onChange(step.id, event.target.value)}
+        placeholder="단계 설명"
         disabled={disabled}
         className="min-w-0 flex-1 resize-y rounded-xl border border-line bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
       />
@@ -327,7 +328,7 @@ function RecipeEditorForm({
   const [errorMessage, setErrorMessage] = useState("");
   const uploadedUrlsRef = useRef<string[]>([]);
 
-  const title = mode === "create" ? "직접 입력" : "레시피 고치기";
+  const title = mode === "create" ? "새 레시피" : "레시피 수정";
   const canSave = name.trim().length > 0 && !isUploadingPhoto && !isSaving;
 
   function openPhotoPicker() {
@@ -756,7 +757,7 @@ export function EditRecipeEditor() {
         <header className="flex items-center justify-between border-b border-line px-4 py-3.5">
           <span className="text-sm font-medium text-muted">취소</span>
           <span className="text-base font-bold text-foreground">
-            레시피 고치기
+            레시피 수정
           </span>
           <span className="text-sm font-semibold text-tomato opacity-40">
             저장
@@ -782,7 +783,7 @@ export function EditRecipeEditor() {
             취소
           </button>
           <span className="text-base font-bold text-foreground">
-            레시피 고치기
+            레시피 수정
           </span>
           <span className="w-8" />
         </header>
