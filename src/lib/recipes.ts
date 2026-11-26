@@ -69,6 +69,7 @@ export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
     photo_url: typeof row.photo_url === "string" ? row.photo_url : null,
     source: parseSource(row.source),
     folder: normalizeFolder(row.folder),
+    folder_id: typeof row.folder_id === "string" ? row.folder_id : null,
     name: typeof row.name === "string" ? row.name : null,
     start_seconds:
       typeof row.start_seconds === "number" && Number.isFinite(row.start_seconds)
@@ -136,6 +137,7 @@ export async function saveUserRecipes(params: {
   videoUrl: string;
   videoId: string;
   folder?: string | null;
+  folderId?: string | null;
   recipes: ExtractedRecipe[];
 }): Promise<Recipe[]> {
   const supabase = getSupabaseClient();
@@ -154,6 +156,7 @@ export async function saveUserRecipes(params: {
   }
 
   const folder = normalizeFolder(params.folder);
+  const folderId = params.folderId ?? null;
 
   const rows = params.recipes.map((recipe) => ({
     user_id: activeUserId,
@@ -161,6 +164,7 @@ export async function saveUserRecipes(params: {
     video_id: params.videoId,
     source: "youtube" as const,
     folder,
+    folder_id: folderId,
     name: recipe.name,
     start_seconds: recipe.start_seconds,
     ingredients: recipe.ingredients,
@@ -185,6 +189,7 @@ export async function saveImageRecipes(params: {
   userId?: string | null;
   photoUrl: string | null;
   folder?: string | null;
+  folderId?: string | null;
   recipes: ExtractedImageRecipe[];
 }): Promise<Recipe[]> {
   const supabase = getSupabaseClient();
@@ -203,6 +208,7 @@ export async function saveImageRecipes(params: {
   }
 
   const folder = normalizeFolder(params.folder);
+  const folderId = params.folderId ?? null;
 
   const rows = params.recipes.map((recipe) => ({
     user_id: activeUserId,
@@ -211,6 +217,7 @@ export async function saveImageRecipes(params: {
     photo_url: params.photoUrl,
     source: "image" as const,
     folder,
+    folder_id: folderId,
     name: recipe.name,
     start_seconds: null,
     ingredients: recipe.ingredients,
@@ -283,6 +290,7 @@ export async function createManualRecipe(params: {
   name: string;
   photoUrl: string | null;
   folder?: string | null;
+  folderId?: string | null;
   ingredients: RecipeIngredient[];
   steps: string[];
 }): Promise<Recipe> {
@@ -310,6 +318,7 @@ export async function createManualRecipe(params: {
       photo_url: params.photoUrl,
       source: "manual",
       folder: normalizeFolder(params.folder),
+      folder_id: params.folderId ?? null,
       name: params.name,
       start_seconds: null,
       ingredients: params.ingredients,
@@ -331,6 +340,7 @@ export async function updateUserRecipe(params: {
   name: string;
   photoUrl: string | null;
   folder?: string | null;
+  folderId?: string | null;
   ingredients: RecipeIngredient[];
   steps: string[];
 }): Promise<Recipe> {
@@ -345,6 +355,7 @@ export async function updateUserRecipe(params: {
       name: params.name,
       photo_url: params.photoUrl,
       folder: normalizeFolder(params.folder),
+      folder_id: params.folderId ?? null,
       ingredients: params.ingredients,
       steps: params.steps,
       updated_at: new Date().toISOString(),

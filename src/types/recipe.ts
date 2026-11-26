@@ -1,5 +1,12 @@
 export type RecipeSource = "youtube" | "image" | "manual";
 
+export interface Folder {
+  id: string;
+  user_id: string;
+  name: string;
+  created_at: string;
+}
+
 export interface RecipeIngredient {
   name: string;
   amount: string | null;
@@ -13,6 +20,7 @@ export interface Recipe {
   photo_url: string | null;
   source: RecipeSource;
   folder: string | null;
+  folder_id: string | null;
   name: string | null;
   start_seconds: number | null;
   ingredients: RecipeIngredient[];
