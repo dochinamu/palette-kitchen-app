@@ -102,6 +102,30 @@ export function RecipeDetailView() {
   if (isLoading) {
     return (
       <div className="flex flex-1 flex-col bg-background">
+        <header className="sticky top-0 z-20 flex h-[52px] items-center justify-between border-b border-line bg-background px-4">
+          <Link
+            href="/"
+            aria-label="뒤로 가기"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-foreground"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-5 w-5"
+              aria-hidden="true"
+            >
+              <path
+                d="M15 6L9 12L15 18"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Link>
+          <div className="h-7 w-14 animate-pulse rounded-full bg-placeholder" />
+        </header>
         <div className="aspect-video w-full animate-pulse bg-placeholder" />
         <div className="px-5 pt-6">
           <div className="h-7 w-2/3 animate-pulse rounded bg-placeholder" />
@@ -114,11 +138,11 @@ export function RecipeDetailView() {
   if (!recipe) {
     return (
       <div className="flex flex-1 flex-col bg-background">
-        <header className="px-4 py-4">
+        <header className="sticky top-0 z-20 flex h-[52px] items-center justify-between border-b border-line bg-background px-4">
           <Link
             href="/"
             aria-label="뒤로 가기"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background text-foreground"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-foreground"
           >
             <svg
               viewBox="0 0 24 24"
@@ -152,6 +176,37 @@ export function RecipeDetailView() {
 
   return (
     <div className="flex flex-1 flex-col bg-background">
+      <header className="sticky top-0 z-20 flex h-[52px] items-center justify-between border-b border-line bg-background px-4">
+        <Link
+          href="/"
+          aria-label="뒤로 가기"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-foreground"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-5 w-5"
+            aria-hidden="true"
+          >
+            <path
+              d="M15 6L9 12L15 18"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </Link>
+
+        <Link
+          href={`/recipe/${recipe.id}/edit`}
+          className="rounded-full border border-line bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground"
+        >
+          고치기
+        </Link>
+      </header>
+
       <div
         className={`relative w-full overflow-hidden ${
           recipe.video_id
@@ -180,35 +235,6 @@ export function RecipeDetailView() {
         ) : (
           <BowlIcon className="h-14 w-14 text-tomato" />
         )}
-
-        <Link
-          href="/"
-          aria-label="뒤로 가기"
-          className="absolute top-3 left-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-5 w-5"
-            aria-hidden="true"
-          >
-            <path
-              d="M15 6L9 12L15 18"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </Link>
-
-        <Link
-          href={`/recipe/${recipe.id}/edit`}
-          className="absolute top-3 right-3 z-10 rounded-full bg-background/90 px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-sm"
-        >
-          고치기
-        </Link>
       </div>
 
       <main className="flex flex-1 flex-col px-5 pt-6 pb-12">

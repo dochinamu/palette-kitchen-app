@@ -3,6 +3,24 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  DndContext,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
 import { fetchUserFolderRows } from "@/lib/folders";
@@ -52,6 +70,175 @@ function CloseIcon({ className }: { className?: string }) {
   );
 }
 
+function GripIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M5 7H19M5 12H19M5 17H19"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+interface SortableIngredientRowProps {
+  item: IngredientDraft;
+  disabled: boolean;
+  onChange: (id: string, field: "name" | "amount", value: string) => void;
+  onRemove: (id: string) => void;
+}
+
+function SortableIngredientRow({
+  item,
+  disabled,
+  onChange,
+  onRemove,
+}: SortableIngredientRowProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.id, disabled });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`flex items-center gap-1.5 rounded-xl bg-background ${
+        isDragging ? "relative z-10 shadow-md ring-1 ring-line" : ""
+      }`}
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label="재료 순서 이동"
+        className="flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-muted active:cursor-grabbing disabled:opacity-40"
+        {...attributes}
+        {...listeners}
+      >
+        <GripIcon className="h-4 w-4" />
+      </button>
+
+      <input
+        type="text"
+        value={item.name}
+        onChange={(event) => onChange(item.id, "name", event.target.value)}
+        placeholder="재료"
+        disabled={disabled}
+        className="min-w-0 flex-1 rounded-xl border border-line bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+      />
+
+      <input
+        type="text"
+        value={item.amount}
+        onChange={(event) => onChange(item.id, "amount", event.target.value)}
+        placeholder="양"
+        disabled={disabled}
+        className="w-20 shrink-0 rounded-xl border border-line bg-background px-2.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+      />
+
+      <button
+        type="button"
+        onClick={() => onRemove(item.id)}
+        disabled={disabled}
+        aria-label="재료 삭제"
+        className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-muted disabled:opacity-40"
+      >
+        <CloseIcon className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+interface SortableStepRowProps {
+  step: StepDraft;
+  index: number;
+  disabled: boolean;
+  onChange: (id: string, value: string) => void;
+  onRemove: (id: string) => void;
+}
+
+function SortableStepRow({
+  step,
+  index,
+  disabled,
+  onChange,
+  onRemove,
+}: SortableStepRowProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: step.id, disabled });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`flex items-start gap-1.5 rounded-xl bg-background ${
+        isDragging ? "relative z-10 shadow-md ring-1 ring-line" : ""
+      }`}
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label="단계 순서 이동"
+        className="mt-1 flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-muted active:cursor-grabbing disabled:opacity-40"
+        {...attributes}
+        {...listeners}
+      >
+        <GripIcon className="h-4 w-4" />
+      </button>
+
+      <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+        {index + 1}
+      </span>
+
+      <textarea
+        rows={2}
+        value={step.text}
+        onChange={(event) => onChange(step.id, event.target.value)}
+        disabled={disabled}
+        className="min-w-0 flex-1 resize-y rounded-xl border border-line bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+      />
+
+      <button
+        type="button"
+        onClick={() => onRemove(step.id)}
+        disabled={disabled}
+        aria-label="단계 삭제"
+        className="mt-1 flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-muted disabled:opacity-40"
+      >
+        <CloseIcon className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
 interface RecipeEditorFormProps {
   mode: "create" | "edit";
   initialRecipe?: Recipe | null;
@@ -75,6 +262,18 @@ function RecipeEditorForm({
   );
   const [existingFolders, setExistingFolders] = useState<Folder[]>([]);
 
+  const sensors = useSensors(
+    useSensor(MouseSensor, {
+      activationConstraint: { distance: 4 },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 0, tolerance: 4 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
   useEffect(() => {
     if (!isReady || !user) {
       return;
@@ -95,6 +294,7 @@ function RecipeEditorForm({
       active = false;
     };
   }, [isReady, user]);
+
   const nextIdRef = useRef<number>(
     Math.max(
       initialRecipe?.ingredients.length ?? 0,
@@ -209,6 +409,22 @@ function RecipeEditorForm({
     setIngredients((prev) => [...prev, createEmptyIngredient(id)]);
   }
 
+  function handleIngredientDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) {
+      return;
+    }
+
+    setIngredients((prev) => {
+      const oldIndex = prev.findIndex((item) => item.id === active.id);
+      const newIndex = prev.findIndex((item) => item.id === over.id);
+      if (oldIndex === -1 || newIndex === -1) {
+        return prev;
+      }
+      return arrayMove(prev, oldIndex, newIndex);
+    });
+  }
+
   function handleStepChange(id: string, value: string) {
     setSteps((prev) =>
       prev.map((item) => (item.id === id ? { ...item, text: value } : item)),
@@ -223,6 +439,22 @@ function RecipeEditorForm({
     const id = `step-${nextIdRef.current}`;
     nextIdRef.current += 1;
     setSteps((prev) => [...prev, createEmptyStep(id)]);
+  }
+
+  function handleStepDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) {
+      return;
+    }
+
+    setSteps((prev) => {
+      const oldIndex = prev.findIndex((item) => item.id === active.id);
+      const newIndex = prev.findIndex((item) => item.id === over.id);
+      if (oldIndex === -1 || newIndex === -1) {
+        return prev;
+      }
+      return arrayMove(prev, oldIndex, newIndex);
+    });
   }
 
   async function handleSave() {
@@ -333,7 +565,7 @@ function RecipeEditorForm({
                 disabled={isUploadingPhoto || isSaving}
                 className="rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm disabled:opacity-40"
               >
-                바꾸기
+                사진 변경
               </button>
               <button
                 type="button"
@@ -341,7 +573,7 @@ function RecipeEditorForm({
                 disabled={isUploadingPhoto || isSaving}
                 className="rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm disabled:opacity-40"
               >
-                빼기
+                사진 삭제
               </button>
             </div>
           </div>
@@ -388,45 +620,29 @@ function RecipeEditorForm({
             재료
           </h2>
 
-          <div className="mt-3 flex flex-col gap-2.5">
-            {ingredients.map((item) => (
-              <div key={item.id} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={item.name}
-                  onChange={(event) =>
-                    handleIngredientChange(item.id, "name", event.target.value)
-                  }
-                  placeholder="재료"
-                  disabled={isSaving}
-                  className="min-w-0 flex-1 rounded-xl border border-line bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={item.amount}
-                  onChange={(event) =>
-                    handleIngredientChange(
-                      item.id,
-                      "amount",
-                      event.target.value,
-                    )
-                  }
-                  placeholder="양"
-                  disabled={isSaving}
-                  className="w-24 shrink-0 rounded-xl border border-line bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveIngredient(item.id)}
-                  disabled={isSaving}
-                  aria-label="재료 지우기"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted"
-                >
-                  <CloseIcon className="h-4 w-4" />
-                </button>
+          <DndContext
+            id="ingredients-dnd"
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleIngredientDragEnd}
+          >
+            <SortableContext
+              items={ingredients.map((item) => item.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <div className="mt-3 flex flex-col gap-2.5">
+                {ingredients.map((item) => (
+                  <SortableIngredientRow
+                    key={item.id}
+                    item={item}
+                    disabled={isSaving}
+                    onChange={handleIngredientChange}
+                    onRemove={handleRemoveIngredient}
+                  />
+                ))}
               </div>
-            ))}
-          </div>
+            </SortableContext>
+          </DndContext>
 
           <button
             type="button"
@@ -443,33 +659,30 @@ function RecipeEditorForm({
             만드는 법
           </h2>
 
-          <div className="mt-3 flex flex-col gap-3">
-            {steps.map((step, index) => (
-              <div key={step.id} className="flex items-start gap-2.5">
-                <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
-                  {index + 1}
-                </span>
-                <textarea
-                  rows={2}
-                  value={step.text}
-                  onChange={(event) =>
-                    handleStepChange(step.id, event.target.value)
-                  }
-                  disabled={isSaving}
-                  className="min-w-0 flex-1 resize-y rounded-xl border border-line bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveStep(step.id)}
-                  disabled={isSaving}
-                  aria-label="순서 지우기"
-                  className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted"
-                >
-                  <CloseIcon className="h-4 w-4" />
-                </button>
+          <DndContext
+            id="steps-dnd"
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleStepDragEnd}
+          >
+            <SortableContext
+              items={steps.map((step) => step.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <div className="mt-3 flex flex-col gap-3">
+                {steps.map((step, index) => (
+                  <SortableStepRow
+                    key={step.id}
+                    step={step}
+                    index={index}
+                    disabled={isSaving}
+                    onChange={handleStepChange}
+                    onRemove={handleRemoveStep}
+                  />
+                ))}
               </div>
-            ))}
-          </div>
+            </SortableContext>
+          </DndContext>
 
           <button
             type="button"
@@ -477,7 +690,7 @@ function RecipeEditorForm({
             disabled={isSaving}
             className="mt-3 text-sm font-semibold text-tomato"
           >
-            순서 추가
+            단계 추가
           </button>
         </section>
       </main>
