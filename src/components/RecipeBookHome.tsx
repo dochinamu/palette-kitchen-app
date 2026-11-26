@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { sniglet } from "@/app/fonts";
 import { useAuth } from "@/components/AnonymousAuthProvider";
+import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
 import { RecipeCover } from "@/components/RecipeCover";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
@@ -294,7 +295,7 @@ export function RecipeBookHome() {
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col px-5 pt-1 pb-28">
+      <main className="flex flex-1 flex-col px-5 pt-1 pb-[calc(100px+env(safe-area-inset-bottom,0px))]">
         {isLoading ? (
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
             {Array.from({ length: 4 }).map((_, index) => (
@@ -453,27 +454,7 @@ export function RecipeBookHome() {
       </main>
 
       {!isSearching && (
-        <button
-          type="button"
-          onClick={() => setIsImportOpen(true)}
-          aria-label="레시피 가져오기"
-          className="fixed bottom-6 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-tomato text-white shadow-[0_6px_18px_rgba(217,72,61,0.32)] transition-transform active:scale-95"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-6 w-6"
-            aria-hidden="true"
-          >
-            <path
-              d="M12 5V19M5 12H19"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
+        <FloatingAddButton onClick={() => setIsImportOpen(true)} />
       )}
 
       <ImportRecipeFlow
