@@ -224,7 +224,7 @@ export function RecipeDetailView() {
         <div className="aspect-video w-full animate-pulse bg-placeholder" />
         <div className="px-5 pt-6">
           <div className="h-7 w-2/3 animate-pulse rounded bg-placeholder" />
-          <div className="mx-auto mt-3 h-7 w-24 animate-pulse rounded-full bg-placeholder" />
+          <div className="mt-3 h-7 w-24 animate-pulse rounded-full bg-placeholder" />
         </div>
       </div>
     );
@@ -267,11 +267,10 @@ export function RecipeDetailView() {
 
   const isYouTubeVideo =
     recipe.source === "youtube" && Boolean(recipe.video_id);
-  const sourceUrl =
-    recipe.source_url?.trim() ||
-    (isYouTubeVideo && recipe.video_id
-      ? toCanonicalYouTubeUrl(recipe.video_id)
-      : null);
+  const originalVideoUrl =
+    recipe.video_url?.trim() ||
+    (recipe.video_id ? toCanonicalYouTubeUrl(recipe.video_id) : null) ||
+    (recipe.source === "tiktok" ? (recipe.source_url?.trim() ?? null) : null);
   const currentFolder = recipe.folder_id
     ? (folders.find((item) => item.id === recipe.folder_id) ?? null)
     : null;
@@ -345,29 +344,27 @@ export function RecipeDetailView() {
           {recipe.name}
         </h1>
 
-        <div className="mt-3 flex justify-center">
+        <div className="mt-3 flex items-center justify-between gap-3">
           <button
             type="button"
             disabled={isUpdatingFolder}
             onClick={() => setIsFolderSheetOpen(true)}
-            className="max-w-full truncate rounded-full border border-line bg-background px-3.5 py-1.5 text-xs font-medium text-foreground disabled:opacity-50"
+            className="min-w-0 truncate rounded-full border border-line bg-background px-3.5 py-1.5 text-xs font-medium text-foreground disabled:opacity-50"
           >
             {folderChipLabel}
           </button>
-        </div>
 
-        {sourceUrl && (
-          <div className="mt-2.5 flex justify-center">
+          {originalVideoUrl && (
             <a
-              href={sourceUrl}
+              href={originalVideoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex w-fit text-sm text-muted underline underline-offset-4"
+              className="shrink-0 text-sm text-muted underline underline-offset-4"
             >
-              원본 보기
+              원본 영상 보기
             </a>
-          </div>
-        )}
+          )}
+        </div>
 
         <section className="mt-8">
           <h2 className="text-base font-bold tracking-tight text-foreground">
