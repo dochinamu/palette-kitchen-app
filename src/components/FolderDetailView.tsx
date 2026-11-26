@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
 import { RecipeCover } from "@/components/RecipeCover";
-import { fetchFolderById, fetchUserFolderRows } from "@/lib/folders";
+import {
+  deleteUserFolder,
+  fetchFolderById,
+  fetchUserFolderRows,
+  renameUserFolder,
+} from "@/lib/folders";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Folder, Recipe } from "@/types/recipe";
 
 export function FolderDetailView() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const { user, isReady } = useAuth();
   const folderParam = typeof params?.id === "string" ? params.id : "";
   const isAllFolder = folderParam === "all";
@@ -21,6 +27,13 @@ export function FolderDetailView() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
+
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const currentKey = user && folderParam ? `${user.id}:${folderParam}` : null;
 
@@ -82,30 +95,109 @@ export function FolderDetailView() {
 
   const title = isAllFolder ? "전체" : (folder?.name ?? "");
 
+  function handleOpenRename() {
+    setIsMenuOpen(false);
+    setRenameValue(folder?.name ?? "");
+    setIsRenameOpen(true);
+  }
+
+  function handleOpenDelete() {
+    setIsMenuOpen(false);
+    setIsDeleteOpen(true);
+  }
+
+  async function handleConfirmRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = renameValue.trim();
+    if (!user || !folder || !trimmed || isRenaming) {
+      return;
+    }
+
+    setIsRenaming(true);
+    try {
+      const updated = await renameUserFolder({
+        folderId: folder.id,
+        userId: user.id,
+        name: trimmed,
+      });
+      setFolder(updated);
+      setFolders((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setIsRenameOpen(false);
+    } catch (error) {
+      console.error("Failed to rename folder:", error);
+    } finally {
+      setIsRenaming(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!user || !folder || isDeleting) {
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      await deleteUserFolder({
+        folderId: folder.id,
+        userId: user.id,
+      });
+      router.replace("/");
+    } catch (error) {
+      console.error("Failed to delete folder:", error);
+      setIsDeleting(false);
+      setIsDeleteOpen(false);
+    }
+  }
+
   return (
     <div className="relative flex flex-1 flex-col bg-background">
       <header className="px-5 pt-4 pb-5">
-        <Link
-          href="/"
-          aria-label="뒤로 가기"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background text-foreground"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-5 w-5"
-            aria-hidden="true"
+        <div className="flex items-center justify-between">
+          <Link
+            href="/"
+            aria-label="뒤로 가기"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background text-foreground"
           >
-            <path
-              d="M15 6L9 12L15 18"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </Link>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-5 w-5"
+              aria-hidden="true"
+            >
+              <path
+                d="M15 6L9 12L15 18"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Link>
+
+          {!isAllFolder && !isLoading && folder && (
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen(true)}
+              aria-label="폴더 메뉴"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background text-foreground"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <circle cx="6" cy="12" r="1.6" />
+                <circle cx="12" cy="12" r="1.6" />
+                <circle cx="18" cy="12" r="1.6" />
+              </svg>
+            </button>
+          )}
+        </div>
 
         {isLoading ? (
           <div className="mt-4 h-8 w-36 animate-pulse rounded bg-placeholder" />
@@ -189,6 +281,130 @@ export function FolderDetailView() {
           setFolders((prev) => [created, ...prev]);
         }}
       />
+
+      {isMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35"
+          onClick={() => setIsMenuOpen(false)}
+        >
+          <div
+            className="w-full max-w-[430px] rounded-t-2xl bg-background px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(31,26,23,0.12)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex flex-col divide-y divide-line">
+              <button
+                type="button"
+                onClick={handleOpenRename}
+                className="w-full py-3.5 text-center text-[15px] font-medium text-foreground"
+              >
+                폴더 이름 바꾸기
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenDelete}
+                className="w-full py-3.5 text-center text-[15px] font-medium text-tomato"
+              >
+                폴더 지우기
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen(false)}
+                className="w-full py-3.5 text-center text-[15px] font-medium text-muted"
+              >
+                닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isRenameOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-6"
+          onClick={() => {
+            if (!isRenaming) {
+              setIsRenameOpen(false);
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-[320px] rounded-2xl bg-background p-6 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="text-base font-bold tracking-tight text-foreground">
+              폴더 이름 바꾸기
+            </h2>
+
+            <form onSubmit={handleConfirmRename} className="mt-4">
+              <input
+                type="text"
+                value={renameValue}
+                onChange={(event) => setRenameValue(event.target.value)}
+                placeholder="폴더 이름"
+                autoFocus
+                disabled={isRenaming}
+                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+              />
+
+              <div className="mt-4 flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={isRenaming}
+                  onClick={() => setIsRenameOpen(false)}
+                  className="flex-1 rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground disabled:opacity-40"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={!renameValue.trim() || isRenaming}
+                  className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+                >
+                  확인
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isDeleteOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-6"
+          onClick={() => {
+            if (!isDeleting) {
+              setIsDeleteOpen(false);
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-[320px] rounded-2xl bg-background p-6 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="text-center text-[15px] font-medium leading-relaxed text-foreground">
+              폴더를 지워도 안에 있는 레시피는 지워지지 않아요.
+            </p>
+            <div className="mt-5 flex gap-2.5">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setIsDeleteOpen(false)}
+                className="flex-1 rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground disabled:opacity-40"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => void handleConfirmDelete()}
+                className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+              >
+                확인
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

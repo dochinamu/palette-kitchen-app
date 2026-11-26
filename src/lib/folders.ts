@@ -97,3 +97,53 @@ export async function createUserFolder(params: {
 
   return normalizeFolderRow(data as Record<string, unknown>);
 }
+
+export async function renameUserFolder(params: {
+  folderId: string;
+  userId: string;
+  name: string;
+}): Promise<Folder> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const trimmedName = params.name.trim();
+  if (!trimmedName) {
+    throw new Error("Folder name is required.");
+  }
+
+  const { data, error } = await supabase
+    .from("folders")
+    .update({ name: trimmedName })
+    .eq("id", params.folderId)
+    .eq("user_id", params.userId)
+    .select("*")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return normalizeFolderRow(data as Record<string, unknown>);
+}
+
+export async function deleteUserFolder(params: {
+  folderId: string;
+  userId: string;
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const { error } = await supabase
+    .from("folders")
+    .delete()
+    .eq("id", params.folderId)
+    .eq("user_id", params.userId);
+
+  if (error) {
+    throw error;
+  }
+}
