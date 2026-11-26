@@ -1,13 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Sniglet } from "next/font/google";
 import { AnonymousAuthProvider } from "@/components/AnonymousAuthProvider";
+import { sniglet } from "./fonts";
 import "./globals.css";
-
-const sniglet = Sniglet({
-  subsets: ["latin"],
-  weight: "800",
-  variable: "--font-sniglet",
-});
 
 export const metadata: Metadata = {
   title: "Palette Kitchen",

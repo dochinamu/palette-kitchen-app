@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { sniglet } from "@/app/fonts";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
 import { RecipeCover } from "@/components/RecipeCover";
@@ -200,7 +201,9 @@ export function RecipeBookHome() {
   return (
     <div className="relative flex flex-1 flex-col bg-background">
       <header className="px-5 pt-7 pb-4">
-        <h1 className="font-logo text-[30px] leading-tight font-extrabold tracking-tight text-tomato">
+        <h1
+          className={`${sniglet.className} text-[30px] leading-tight font-extrabold tracking-tight text-[#D9483D]`}
+        >
           Palette Kitchen
         </h1>
 
