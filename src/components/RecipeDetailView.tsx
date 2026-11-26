@@ -181,7 +181,7 @@ export function RecipeDetailView() {
       </div>
 
       <main className="flex flex-1 flex-col px-5 pt-6 pb-12">
-        <h1 className="text-2xl font-bold leading-snug tracking-tight text-foreground">
+        <h1 className="break-words text-2xl font-bold leading-snug tracking-tight text-foreground">
           {recipe.name}
         </h1>
 
@@ -237,7 +237,7 @@ export function RecipeDetailView() {
                     </span>
 
                     <span
-                      className={`min-w-0 flex-1 text-[15px] leading-snug ${
+                      className={`min-w-0 flex-1 break-words text-[15px] leading-snug ${
                         isChecked
                           ? "text-muted line-through"
                           : "text-foreground"
@@ -247,7 +247,7 @@ export function RecipeDetailView() {
                     </span>
 
                     {ingredient.amount ? (
-                      <span className="shrink-0 text-sm text-muted">
+                      <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
                         {ingredient.amount}
                       </span>
                     ) : null}
@@ -269,7 +269,7 @@ export function RecipeDetailView() {
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
                   {index + 1}
                 </span>
-                <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground">
+                <p className="min-w-0 flex-1 break-words text-[15px] leading-relaxed text-foreground">
                   {stepText}
                 </p>
               </li>

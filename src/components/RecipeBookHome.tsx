@@ -97,7 +97,7 @@ export function RecipeBookHome() {
                 <Link
                   key={recipe.id}
                   href={`/recipe/${recipe.id}`}
-                  className="group flex flex-col"
+                  className="group flex min-w-0 flex-col"
                 >
                   <div
                     className={`relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-line ${
@@ -118,7 +118,7 @@ export function RecipeBookHome() {
                       <BowlIcon className="h-11 w-11 text-tomato" />
                     )}
                   </div>
-                  <p className="mt-2 line-clamp-2 text-sm font-medium leading-snug text-foreground">
+                  <p className="mt-2 line-clamp-2 break-words text-sm font-medium leading-snug text-foreground">
                     {recipe.name}
                   </p>
                 </Link>

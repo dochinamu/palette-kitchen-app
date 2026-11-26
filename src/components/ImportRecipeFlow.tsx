@@ -328,7 +328,7 @@ export function ImportRecipeFlow({
         onClick={resetAndClose}
       >
         <div
-          className="w-full max-w-[430px] rounded-t-2xl bg-background px-5 pt-6 pb-8 shadow-[0_-8px_28px_rgba(31,26,23,0.12)]"
+          className="w-full max-w-[430px] rounded-t-2xl bg-background px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(31,26,23,0.12)]"
           onClick={(event) => event.stopPropagation()}
         >
           <h2 className="text-lg font-bold tracking-tight text-foreground">
@@ -562,7 +562,7 @@ export function ImportRecipeFlow({
 
                     <div className="min-w-0 flex-1">
                       <p
-                        className={`text-[15px] font-medium leading-snug ${
+                        className={`break-words text-[15px] font-medium leading-snug ${
                           isDuplicate ? "text-muted" : "text-foreground"
                         }`}
                       >
@@ -581,7 +581,7 @@ export function ImportRecipeFlow({
           </ul>
         </main>
 
-        <footer className="border-t border-line bg-background px-5 pt-3.5 pb-6">
+        <footer className="border-t border-line bg-background px-5 pt-3.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {saveError && (
             <p className="mb-2.5 text-center text-xs text-tomato">
               {saveError}
