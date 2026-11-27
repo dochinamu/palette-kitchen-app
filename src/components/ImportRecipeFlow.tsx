@@ -45,6 +45,8 @@ interface ImportRecipeFlowProps {
   existingRecipes: Recipe[];
   folders: Folder[];
   defaultFolderId?: string | null;
+  initialInput?: string;
+  courseFromRecipeId?: string | null;
   onClose: () => void;
   onSaved: (saved: Recipe[]) => void;
   onFolderCreated?: (folder: Folder) => void;
@@ -92,6 +94,8 @@ export function ImportRecipeFlow({
   existingRecipes,
   folders,
   defaultFolderId = null,
+  initialInput,
+  courseFromRecipeId = null,
   onClose,
   onSaved,
   onFolderCreated,
@@ -120,6 +124,10 @@ export function ImportRecipeFlow({
   const abortControllerRef = useRef<AbortController | null>(null);
   const progressTimerRef = useRef<number | null>(null);
   const finishTimerRef = useRef<number | null>(null);
+  const hasAutoStartedRef = useRef(false);
+  const startReadingInputRef = useRef<(targetInput: string) => Promise<void>>(
+    async () => {},
+  );
 
   const clearTimers = useCallback(() => {
     if (progressTimerRef.current !== null) {
@@ -136,6 +144,7 @@ export function ImportRecipeFlow({
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     clearTimers();
+    hasAutoStartedRef.current = false;
     setStep("sheet");
     setMode("input");
     setInputText("");
@@ -337,6 +346,31 @@ export function ImportRecipeFlow({
     }
   }
 
+  useEffect(() => {
+    startReadingInputRef.current = startReadingInput;
+  });
+
+  useEffect(() => {
+    if (!isOpen) {
+      hasAutoStartedRef.current = false;
+      return;
+    }
+
+    const trimmedInitial = initialInput?.trim();
+    if (!trimmedInitial || hasAutoStartedRef.current) {
+      return;
+    }
+
+    hasAutoStartedRef.current = true;
+    const timerId = window.setTimeout(() => {
+      void startReadingInputRef.current(trimmedInitial);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [isOpen, initialInput]);
+
   async function startReadingImages(files: File[]) {
     const picked = files.slice(0, MAX_IMPORT_IMAGES);
     if (picked.length === 0) {
@@ -521,6 +555,7 @@ export function ImportRecipeFlow({
           videoId: result.data.video_id ?? null,
           photoUrl: uploadedPhotoUrl,
           folderId: selectedFolderId,
+          courseFrom: courseFromRecipeId ?? null,
           recipes: recipesToSave,
         });
         onSaved(saved);
@@ -575,7 +610,7 @@ export function ImportRecipeFlow({
         className="hidden"
       />
 
-      {step === "sheet" && (
+      {step === "sheet" && !initialInput?.trim() && (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/35"
           onClick={resetAndClose}
