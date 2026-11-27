@@ -6,16 +6,25 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
+import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
 import {
   deleteUserRecipe,
   fetchRecipeById,
+  fetchUserRecipes,
+  updateRecipeCourseSuggestions,
   updateRecipeFolder,
 } from "@/lib/recipes";
+import { getSupabaseAccessToken } from "@/lib/supabase";
 import { toCanonicalYouTubeUrl } from "@/lib/youtube";
-import type { Folder, Recipe } from "@/types/recipe";
+import type {
+  CourseApiResponse,
+  CourseMenuSuggestion,
+  Folder,
+  Recipe,
+} from "@/types/recipe";
 
 function getEmbedUrl(videoId: string, startSeconds: number | null): string {
   if (startSeconds === null) {
@@ -54,10 +63,15 @@ export function RecipeDetailView() {
 
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [userRecipes, setUserRecipes] = useState<Recipe[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(
     () => new Set(),
   );
+  const [isCourseExpanded, setIsCourseExpanded] = useState(false);
+  const [isLoadingCourse, setIsLoadingCourse] = useState(false);
+  const [courseError, setCourseError] = useState("");
+  const [courseImportUrl, setCourseImportUrl] = useState<string | null>(null);
   const [isFolderSheetOpen, setIsFolderSheetOpen] = useState(false);
   const [isUpdatingFolder, setIsUpdatingFolder] = useState(false);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
@@ -79,12 +93,18 @@ export function RecipeDetailView() {
     Promise.all([
       fetchRecipeById(recipeId, user.id),
       fetchUserFolderRows(user.id),
+      fetchUserRecipes(user.id),
     ])
-      .then(([found, folderList]) => {
+      .then(([found, folderList, allRecipes]) => {
         if (active) {
           setRecipe(found);
           setFolders(folderList);
+          setUserRecipes(allRecipes);
           setCheckedIngredients(new Set());
+          setIsCourseExpanded(false);
+          setIsLoadingCourse(false);
+          setCourseError("");
+          setCourseImportUrl(null);
           setLoadedKey(key);
         }
       })
@@ -107,6 +127,88 @@ export function RecipeDetailView() {
   function handleBack() {
     const fallbackUrl = recipe?.folder_id ? `/folder/${recipe.folder_id}` : "/";
     navigateBackOrFallback(router, fallbackUrl);
+  }
+
+  async function handleFetchCourse() {
+    if (!recipe || !user || isLoadingCourse) {
+      return;
+    }
+
+    if (recipe.course_suggestions && recipe.course_suggestions.length > 0) {
+      setCourseError("");
+      setIsCourseExpanded(true);
+      return;
+    }
+
+    setIsLoadingCourse(true);
+    setCourseError("");
+
+    try {
+      const accessToken = await getSupabaseAccessToken();
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+
+      const response = await fetch("/api/course", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          recipeId: recipe.id,
+          name: recipe.name ?? "",
+          ingredients: recipe.ingredients,
+        }),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as
+        | CourseApiResponse
+        | { error?: string };
+
+      if (!response.ok || "error" in data || !("menus" in data)) {
+        const message =
+          "error" in data && typeof data.error === "string" && data.error.trim()
+            ? data.error
+            : "이어 먹을 메뉴를 찾지 못했어요";
+        setCourseError(message);
+        return;
+      }
+
+      const menus: CourseMenuSuggestion[] = Array.isArray(data.menus)
+        ? data.menus.slice(0, 3)
+        : [];
+
+      if (menus.length === 0) {
+        setCourseError("이어 먹을 메뉴를 찾지 못했어요");
+        return;
+      }
+
+      const generatedAt = new Date().toISOString();
+      try {
+        const updated = await updateRecipeCourseSuggestions({
+          recipeId: recipe.id,
+          userId: user.id,
+          suggestions: menus,
+          generatedAt,
+        });
+        setRecipe(updated);
+      } catch (saveError) {
+        console.error("Failed to save course suggestions:", saveError);
+        setRecipe({
+          ...recipe,
+          course_suggestions: menus,
+          course_generated_at: generatedAt,
+        });
+      }
+
+      setIsCourseExpanded(true);
+    } catch (error) {
+      console.error("Failed to fetch course suggestions:", error);
+      setCourseError("이어 먹을 메뉴를 찾지 못했어요");
+    } finally {
+      setIsLoadingCourse(false);
+    }
   }
 
   function handleToggleIngredient(index: number) {
@@ -283,6 +385,10 @@ export function RecipeDetailView() {
     ? (folders.find((item) => item.id === recipe.folder_id) ?? null)
     : null;
   const folderChipLabel = currentFolder?.name ?? "폴더 없음";
+  const courseFromRecipe = recipe.course_from
+    ? (userRecipes.find((item) => item.id === recipe.course_from) ?? null)
+    : null;
+  const courseMenus = recipe.course_suggestions ?? [];
 
   return (
     <div className="flex flex-1 flex-col bg-background">
@@ -352,6 +458,15 @@ export function RecipeDetailView() {
         <h1 className="break-words text-2xl font-bold leading-snug tracking-tight text-foreground">
           {recipe.name}
         </h1>
+
+        {courseFromRecipe?.name && (
+          <Link
+            href={`/recipe/${courseFromRecipe.id}`}
+            className="mt-1.5 inline-block self-start text-xs text-muted underline underline-offset-4"
+          >
+            {courseFromRecipe.name}에서 이어진 한 끼
+          </Link>
+        )}
 
         <div className="mt-3 flex items-center justify-between gap-3">
           <button
@@ -437,6 +552,107 @@ export function RecipeDetailView() {
           </ul>
         </section>
 
+        {recipe.ingredients.length > 0 && (
+          <section className="mt-6">
+            {isCourseExpanded && courseMenus.length > 0 ? (
+              <div>
+                <h2 className="text-sm font-bold tracking-tight text-foreground">
+                  이 재료로 이어 먹을 수 있어요
+                </h2>
+                <div className="mt-3 flex flex-col gap-3">
+                  {courseMenus.slice(0, 3).map((menu) => {
+                    const reusedText = `이어 쓰는 재료 ${menu.reused_ingredients.join(", ")}`;
+                    const extraText =
+                      menu.extra_ingredients.length > 0
+                        ? `추가 재료 ${menu.extra_ingredients.join(", ")}`
+                        : "추가 재료 없음";
+
+                    const cardContent = (
+                      <>
+                        <div className="relative aspect-video w-[112px] shrink-0 overflow-hidden rounded-lg bg-placeholder">
+                          {menu.video ? (
+                            <Image
+                              src={menu.video.thumbnail_url}
+                              alt={menu.name}
+                              fill
+                              unoptimized
+                              className="object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-tomato-light">
+                              <BowlIcon className="h-7 w-7 text-tomato" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-foreground">
+                            {menu.name}
+                          </p>
+                          <p className="mt-1 truncate text-xs text-muted">
+                            {reusedText}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-muted">
+                            {extraText}
+                          </p>
+                        </div>
+                      </>
+                    );
+
+                    if (menu.video) {
+                      const videoUrl = menu.video.url;
+                      return (
+                        <button
+                          key={menu.name}
+                          type="button"
+                          onClick={() => setCourseImportUrl(videoUrl)}
+                          className="flex w-full items-center gap-3 rounded-xl border border-line bg-background p-2.5 text-left transition-colors active:bg-placeholder"
+                        >
+                          {cardContent}
+                        </button>
+                      );
+                    }
+
+                    const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+                      `${menu.name} 레시피`,
+                    )}`;
+
+                    return (
+                      <a
+                        key={menu.name}
+                        href={searchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex w-full items-center gap-3 rounded-xl border border-line bg-background p-2.5 text-left transition-colors active:bg-placeholder"
+                      >
+                        {cardContent}
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : isLoadingCourse ? (
+              <div className="w-full rounded-xl bg-tomato-light py-3.5 text-center text-sm font-semibold text-tomato">
+                이어 먹을 메뉴를 찾고 있어요
+              </div>
+            ) : (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => void handleFetchCourse()}
+                  className="w-full rounded-xl bg-tomato-light py-3.5 text-sm font-semibold text-tomato transition-opacity active:opacity-80"
+                >
+                  이 재료로 이어 먹기
+                </button>
+                {courseError && (
+                  <p className="mt-2 text-center text-xs text-tomato">
+                    {courseError}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
         <section className="mt-9">
           <h2 className="text-base font-bold tracking-tight text-foreground">
             만드는 법
@@ -466,6 +682,25 @@ export function RecipeDetailView() {
           </button>
         </div>
       </main>
+
+      <ImportRecipeFlow
+        isOpen={Boolean(courseImportUrl)}
+        existingRecipes={userRecipes}
+        folders={folders}
+        defaultFolderId={recipe.folder_id}
+        initialInput={courseImportUrl ?? undefined}
+        courseFromRecipeId={recipe.id}
+        onClose={() => setCourseImportUrl(null)}
+        onSaved={(saved) => {
+          setUserRecipes((prev) => [...[...saved].reverse(), ...prev]);
+          if (saved[0]?.id) {
+            router.push(`/recipe/${saved[0].id}`);
+          }
+        }}
+        onFolderCreated={(created) => {
+          setFolders((prev) => [created, ...prev]);
+        }}
+      />
 
       {isFolderSheetOpen && (
         <div
