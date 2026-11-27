@@ -19,6 +19,26 @@ export interface RecipeIngredient {
   amount: string | null;
 }
 
+export interface CourseVideo {
+  video_id: string;
+  title: string;
+  channel_title: string;
+  thumbnail_url: string;
+  view_count: number;
+  url: string;
+}
+
+export interface CourseMenuSuggestion {
+  name: string;
+  reused_ingredients: string[];
+  extra_ingredients: string[];
+  video: CourseVideo | null;
+}
+
+export interface CourseApiResponse {
+  menus: CourseMenuSuggestion[];
+}
+
 export interface Recipe {
   id: string;
   user_id: string;
@@ -33,6 +53,9 @@ export interface Recipe {
   start_seconds: number | null;
   ingredients: RecipeIngredient[];
   steps: string[];
+  course_from: string | null;
+  course_suggestions: CourseMenuSuggestion[] | null;
+  course_generated_at: string | null;
   created_at: string;
   updated_at: string | null;
 }

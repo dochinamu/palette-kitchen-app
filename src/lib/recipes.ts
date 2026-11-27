@@ -1,5 +1,7 @@
 import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
 import type {
+  CourseMenuSuggestion,
+  CourseVideo,
   ExtractedImageRecipe,
   ExtractedRecipe,
   ImportedRecipeItem,
@@ -71,6 +73,77 @@ function normalizeFolder(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function parseStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
+function parseCourseVideo(value: unknown): CourseVideo | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const raw = value as Record<string, unknown>;
+  const videoId = typeof raw.video_id === "string" ? raw.video_id.trim() : "";
+  const title = typeof raw.title === "string" ? raw.title.trim() : "";
+  const channelTitle =
+    typeof raw.channel_title === "string" ? raw.channel_title.trim() : "";
+  const thumbnailUrl =
+    typeof raw.thumbnail_url === "string" ? raw.thumbnail_url.trim() : "";
+  const url = typeof raw.url === "string" ? raw.url.trim() : "";
+  const viewCount =
+    typeof raw.view_count === "number" && Number.isFinite(raw.view_count)
+      ? raw.view_count
+      : 0;
+
+  if (!videoId || !url) {
+    return null;
+  }
+
+  return {
+    video_id: videoId,
+    title,
+    channel_title: channelTitle,
+    thumbnail_url: thumbnailUrl,
+    view_count: viewCount,
+    url,
+  };
+}
+
+function parseCourseSuggestions(value: unknown): CourseMenuSuggestion[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  const parsed = value
+    .map((item): CourseMenuSuggestion | null => {
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+
+      const raw = item as Record<string, unknown>;
+      const name = typeof raw.name === "string" ? raw.name.trim() : "";
+      if (!name) {
+        return null;
+      }
+
+      return {
+        name,
+        reused_ingredients: parseStringList(raw.reused_ingredients),
+        extra_ingredients: parseStringList(raw.extra_ingredients),
+        video: parseCourseVideo(raw.video),
+      };
+    })
+    .filter((item): item is CourseMenuSuggestion => item !== null);
+
+  return parsed.length > 0 ? parsed : null;
+}
+
 export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
   const videoUrl = typeof row.video_url === "string" ? row.video_url : null;
   const sourceUrl =
@@ -93,6 +166,12 @@ export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
         : null,
     ingredients: parseIngredients(row.ingredients),
     steps: parseSteps(row.steps),
+    course_from: typeof row.course_from === "string" ? row.course_from : null,
+    course_suggestions: parseCourseSuggestions(row.course_suggestions),
+    course_generated_at:
+      typeof row.course_generated_at === "string"
+        ? row.course_generated_at
+        : null,
     created_at: typeof row.created_at === "string" ? row.created_at : "",
     updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
   };
@@ -210,6 +289,7 @@ export async function saveImportedRecipes(params: {
   videoId?: string | null;
   photoUrl?: string | null;
   folderId?: string | null;
+  courseFrom?: string | null;
   recipes: ImportedRecipeItem[];
 }): Promise<Recipe[]> {
   const supabase = getSupabaseClient();
@@ -236,6 +316,7 @@ export async function saveImportedRecipes(params: {
     source: params.source,
     folder: null,
     folder_id: params.folderId ?? null,
+    course_from: params.courseFrom ?? null,
     name: recipe.name,
     start_seconds:
       typeof recipe.start_seconds === "number" ? recipe.start_seconds : null,
@@ -459,6 +540,37 @@ export async function updateRecipeFolder(params: {
     .update({
       folder_id: params.folderId,
       updated_at: new Date().toISOString(),
+    })
+    .eq("id", params.recipeId)
+    .eq("user_id", params.userId)
+    .select("*")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return normalizeRecipeRow(data as Record<string, unknown>);
+}
+
+export async function updateRecipeCourseSuggestions(params: {
+  recipeId: string;
+  userId: string;
+  suggestions: CourseMenuSuggestion[];
+  generatedAt?: string;
+}): Promise<Recipe> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const generatedAt = params.generatedAt ?? new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .update({
+      course_suggestions: params.suggestions,
+      course_generated_at: generatedAt,
     })
     .eq("id", params.recipeId)
     .eq("user_id", params.userId)
