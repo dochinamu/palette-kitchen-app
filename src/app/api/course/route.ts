@@ -1,0 +1,217 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { suggestCourseMenus } from "@/lib/course-menus";
+import { getKstTodayStartIso, isUnlimitedUser } from "@/lib/imports";
+import { searchTopYouTubeRecipeVideo } from "@/lib/youtube-search";
+import type { CourseMenuSuggestion, RecipeIngredient } from "@/types/recipe";
+
+export const maxDuration = 60;
+
+const DAILY_COURSE_LIMIT = 5;
+const DAILY_COURSE_LIMIT_ERROR =
+  "오늘은 코스를 더 만들 수 없어요. 내일 다시 시도해 주세요.";
+const COURSE_EMPTY_ERROR = "이어 먹을 메뉴를 찾지 못했어요";
+const MAX_COURSE_MENUS = 3;
+
+function extractBearerToken(request: Request): string | null {
+  const header = request.headers.get("authorization");
+  if (!header) {
+    return null;
+  }
+
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+  return match?.[1]?.trim() || null;
+}
+
+function parseRequestIngredients(value: unknown): RecipeIngredient[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item): RecipeIngredient | null => {
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+
+      const raw = item as { name?: unknown; amount?: unknown };
+      const name = typeof raw.name === "string" ? raw.name.trim() : "";
+      if (!name) {
+        return null;
+      }
+
+      const amount =
+        typeof raw.amount === "string" && raw.amount.trim().length > 0
+          ? raw.amount.trim()
+          : null;
+
+      return { name, amount };
+    })
+    .filter((item): item is RecipeIngredient => item !== null);
+}
+
+export async function POST(request: Request) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const accessToken = extractBearerToken(request);
+
+  if (!supabaseUrl || !supabaseAnonKey || !accessToken) {
+    return NextResponse.json(
+      { error: "로그인이 필요해요." },
+      { status: 401 },
+    );
+  }
+
+  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  });
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser(accessToken);
+
+  if (userError || !user) {
+    return NextResponse.json(
+      { error: "로그인이 필요해요." },
+      { status: 401 },
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "요청 형식이 올바르지 않아요." },
+      { status: 400 },
+    );
+  }
+
+  const rawBody =
+    body && typeof body === "object"
+      ? (body as {
+          recipeId?: unknown;
+          name?: unknown;
+          ingredients?: unknown;
+        })
+      : {};
+
+  const recipeName =
+    typeof rawBody.name === "string" ? rawBody.name.trim() : "";
+  const ingredients = parseRequestIngredients(rawBody.ingredients);
+
+  if (!recipeName || ingredients.length === 0) {
+    return NextResponse.json(
+      { error: COURSE_EMPTY_ERROR },
+      { status: 400 },
+    );
+  }
+
+  if (!isUnlimitedUser(user.id)) {
+    const todayStartIso = getKstTodayStartIso();
+    const { count, error: countError } = await supabase
+      .from("recipes")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("course_generated_at", todayStartIso);
+
+    if (countError) {
+      console.error("[/api/course] Failed to count daily courses:", countError);
+    } else if ((count ?? 0) >= DAILY_COURSE_LIMIT) {
+      return NextResponse.json(
+        { error: DAILY_COURSE_LIMIT_ERROR },
+        { status: 429 },
+      );
+    }
+  }
+
+  const menuResult = await suggestCourseMenus({
+    name: recipeName,
+    ingredients,
+    logPrefix: "[/api/course]",
+  });
+
+  if (!menuResult.ok) {
+    return NextResponse.json(
+      { error: menuResult.error },
+      { status: menuResult.status },
+    );
+  }
+
+  const withVideo: CourseMenuSuggestion[] = [];
+  const withoutVideo: CourseMenuSuggestion[] = [];
+  let quotaExceeded = false;
+
+  for (const candidate of menuResult.menus) {
+    if (withVideo.length >= MAX_COURSE_MENUS) {
+      break;
+    }
+
+    if (quotaExceeded) {
+      withoutVideo.push({
+        ...candidate,
+        video: null,
+      });
+      continue;
+    }
+
+    let searchResult;
+    try {
+      searchResult = await searchTopYouTubeRecipeVideo(candidate.name);
+    } catch (error) {
+      console.error("[/api/course] YouTube search setup error:", error);
+      const message =
+        error instanceof Error && error.message.includes("YOUTUBE_API_KEY")
+          ? "서버에 YouTube API 키가 설정되어 있지 않아요."
+          : "유튜브 영상을 찾는 중 문제가 생겼어요.";
+      return NextResponse.json({ error: message }, { status: 500 });
+    }
+
+    if (searchResult.quotaExceeded) {
+      quotaExceeded = true;
+      withoutVideo.push({
+        ...candidate,
+        video: null,
+      });
+      continue;
+    }
+
+    if (searchResult.ok && searchResult.video) {
+      withVideo.push({
+        ...candidate,
+        video: searchResult.video,
+      });
+    } else {
+      withoutVideo.push({
+        ...candidate,
+        video: null,
+      });
+    }
+  }
+
+  if (withVideo.length === 0 && !quotaExceeded) {
+    return NextResponse.json(
+      { error: COURSE_EMPTY_ERROR },
+      { status: 422 },
+    );
+  }
+
+  const menus = [...withVideo, ...withoutVideo].slice(0, MAX_COURSE_MENUS);
+  if (menus.length === 0) {
+    return NextResponse.json(
+      { error: COURSE_EMPTY_ERROR },
+      { status: 422 },
+    );
+  }
+
+  return NextResponse.json({ menus });
+}
