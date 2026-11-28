@@ -6,7 +6,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
-import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
+import {
+  getCourseCardJobKey,
+  useImportJobs,
+} from "@/components/ImportJobsProvider";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
@@ -14,17 +17,10 @@ import {
   deleteUserRecipe,
   fetchRecipeById,
   fetchUserRecipes,
-  updateRecipeCourseSuggestions,
   updateRecipeFolder,
 } from "@/lib/recipes";
-import { getSupabaseAccessToken } from "@/lib/supabase";
 import { toCanonicalYouTubeUrl } from "@/lib/youtube";
-import type {
-  CourseApiResponse,
-  CourseMenuSuggestion,
-  Folder,
-  Recipe,
-} from "@/types/recipe";
+import type { Folder, Recipe } from "@/types/recipe";
 
 function getEmbedUrl(videoId: string, startSeconds: number | null): string {
   if (startSeconds === null) {
@@ -59,16 +55,20 @@ export function RecipeDetailView() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { user, isReady } = useAuth();
+  const {
+    courseMenuJobs,
+    courseCardJobs,
+    recipesRevision,
+    foldersRevision,
+    startCourseMenuJob,
+    startCourseCardJob,
+  } = useImportJobs();
   const recipeId = typeof params?.id === "string" ? params.id : "";
 
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [userRecipes, setUserRecipes] = useState<Recipe[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [isCourseExpanded, setIsCourseExpanded] = useState(false);
-  const [isLoadingCourse, setIsLoadingCourse] = useState(false);
-  const [courseError, setCourseError] = useState("");
-  const [courseImportUrl, setCourseImportUrl] = useState<string | null>(null);
   const [isFolderSheetOpen, setIsFolderSheetOpen] = useState(false);
   const [isUpdatingFolder, setIsUpdatingFolder] = useState(false);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
@@ -97,10 +97,6 @@ export function RecipeDetailView() {
           setRecipe(found);
           setFolders(folderList);
           setUserRecipes(allRecipes);
-          setIsCourseExpanded(false);
-          setIsLoadingCourse(false);
-          setCourseError("");
-          setCourseImportUrl(null);
           setLoadedKey(key);
         }
       })
@@ -115,7 +111,7 @@ export function RecipeDetailView() {
     return () => {
       active = false;
     };
-  }, [isReady, user, recipeId]);
+  }, [isReady, user, recipeId, recipesRevision, foldersRevision]);
 
   const isLoading =
     !isReady || (currentKey !== null && loadedKey !== currentKey);
@@ -123,88 +119,6 @@ export function RecipeDetailView() {
   function handleBack() {
     const fallbackUrl = recipe?.folder_id ? `/folder/${recipe.folder_id}` : "/";
     navigateBackOrFallback(router, fallbackUrl);
-  }
-
-  async function handleFetchCourse() {
-    if (!recipe || !user || isLoadingCourse) {
-      return;
-    }
-
-    if (recipe.course_suggestions && recipe.course_suggestions.length > 0) {
-      setCourseError("");
-      setIsCourseExpanded(true);
-      return;
-    }
-
-    setIsLoadingCourse(true);
-    setCourseError("");
-
-    try {
-      const accessToken = await getSupabaseAccessToken();
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (accessToken) {
-        headers.Authorization = `Bearer ${accessToken}`;
-      }
-
-      const response = await fetch("/api/course", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          recipeId: recipe.id,
-          name: recipe.name ?? "",
-          ingredients: recipe.ingredients,
-        }),
-      });
-
-      const data = (await response.json().catch(() => ({}))) as
-        | CourseApiResponse
-        | { error?: string };
-
-      if (!response.ok || "error" in data || !("menus" in data)) {
-        const message =
-          "error" in data && typeof data.error === "string" && data.error.trim()
-            ? data.error
-            : "이어 먹을 메뉴를 찾지 못했어요";
-        setCourseError(message);
-        return;
-      }
-
-      const menus: CourseMenuSuggestion[] = Array.isArray(data.menus)
-        ? data.menus.slice(0, 3)
-        : [];
-
-      if (menus.length === 0) {
-        setCourseError("이어 먹을 메뉴를 찾지 못했어요");
-        return;
-      }
-
-      const generatedAt = new Date().toISOString();
-      try {
-        const updated = await updateRecipeCourseSuggestions({
-          recipeId: recipe.id,
-          userId: user.id,
-          suggestions: menus,
-          generatedAt,
-        });
-        setRecipe(updated);
-      } catch (saveError) {
-        console.error("Failed to save course suggestions:", saveError);
-        setRecipe({
-          ...recipe,
-          course_suggestions: menus,
-          course_generated_at: generatedAt,
-        });
-      }
-
-      setIsCourseExpanded(true);
-    } catch (error) {
-      console.error("Failed to fetch course suggestions:", error);
-      setCourseError("이어 먹을 메뉴를 찾지 못했어요");
-    } finally {
-      setIsLoadingCourse(false);
-    }
   }
 
   async function handleSelectFolder(nextFolderId: string | null) {
@@ -372,7 +286,16 @@ export function RecipeDetailView() {
   const courseFromRecipe = recipe.course_from
     ? (userRecipes.find((item) => item.id === recipe.course_from) ?? null)
     : null;
-  const courseMenus = recipe.course_suggestions ?? [];
+  const activeCourseMenuJob = courseMenuJobs[recipe.id] ?? null;
+  const courseMenus =
+    recipe.course_suggestions && recipe.course_suggestions.length > 0
+      ? recipe.course_suggestions
+      : (activeCourseMenuJob?.menus ?? []);
+  const isCourseMenuLoading = activeCourseMenuJob?.status === "loading";
+  const courseMenuError =
+    activeCourseMenuJob?.status === "error"
+      ? activeCourseMenuJob.errorMessage
+      : "";
 
   return (
     <div className="flex flex-1 flex-col bg-background">
@@ -501,7 +424,7 @@ export function RecipeDetailView() {
 
         {recipe.ingredients.length > 0 && (
           <section className="mt-6">
-            {isCourseExpanded && courseMenus.length > 0 ? (
+            {courseMenus.length > 0 ? (
               <div>
                 <h2 className="text-sm font-bold tracking-tight text-foreground">
                   이 재료로 이어 먹을 수 있어요
@@ -514,85 +437,155 @@ export function RecipeDetailView() {
                         ? `추가 재료 ${menu.extra_ingredients.join(", ")}`
                         : "추가 재료 없음";
 
-                    const cardContent = (
-                      <>
-                        <div className="relative aspect-video w-[112px] shrink-0 overflow-hidden rounded-lg bg-placeholder">
-                          {menu.video ? (
-                            <Image
-                              src={menu.video.thumbnail_url}
-                              alt={menu.name}
-                              fill
-                              unoptimized
-                              className="object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center bg-tomato-light">
+                    if (!menu.video) {
+                      const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+                        `${menu.name} 레시피`,
+                      )}`;
+
+                      return (
+                        <a
+                          key={menu.name}
+                          href={searchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex w-full items-center gap-3 rounded-xl border border-line bg-background p-2.5 text-left transition-colors active:bg-placeholder"
+                        >
+                          <div className="relative aspect-video w-[112px] shrink-0 overflow-hidden rounded-lg bg-tomato-light">
+                            <div className="flex h-full w-full items-center justify-center">
                               <BowlIcon className="h-7 w-7 text-tomato" />
                             </div>
-                          )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-foreground">
+                              {menu.name}
+                            </p>
+                            <p className="mt-1 truncate text-xs text-muted">
+                              {reusedText}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs text-muted">
+                              {extraText}
+                            </p>
+                          </div>
+                        </a>
+                      );
+                    }
+
+                    const video = menu.video;
+                    const existingSaved = userRecipes.find(
+                      (item) =>
+                        (video.video_id && item.video_id === video.video_id) ||
+                        item.source_url === video.url ||
+                        item.video_url === video.url,
+                    );
+                    const cardJob =
+                      courseCardJobs[getCourseCardJobKey(recipe.id, video.url)] ??
+                      null;
+                    const savedRecipeId =
+                      (cardJob?.status === "saved"
+                        ? cardJob.savedRecipeId
+                        : null) ??
+                      existingSaved?.id ??
+                      null;
+                    const isCardReading =
+                      !savedRecipeId && cardJob?.status === "reading";
+                    const cardError =
+                      !savedRecipeId && cardJob?.status === "error"
+                        ? cardJob.errorMessage
+                        : "";
+
+                    return (
+                      <button
+                        key={menu.name}
+                        type="button"
+                        disabled={isCardReading}
+                        onClick={() => {
+                          if (savedRecipeId) {
+                            router.push(`/recipe/${savedRecipeId}`);
+                            return;
+                          }
+                          startCourseCardJob({
+                            recipeId: recipe.id,
+                            folderId: recipe.folder_id,
+                            menuName: menu.name,
+                            videoUrl: video.url,
+                            videoId: video.video_id,
+                          });
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl border border-line bg-background p-2.5 text-left transition-colors active:bg-placeholder disabled:opacity-75"
+                      >
+                        <div className="relative aspect-video w-[112px] shrink-0 overflow-hidden rounded-lg bg-placeholder">
+                          <Image
+                            src={video.thumbnail_url}
+                            alt={menu.name}
+                            fill
+                            unoptimized
+                            className="object-cover"
+                          />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-foreground">
-                            {menu.name}
-                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">
+                              {menu.name}
+                            </p>
+                            {savedRecipeId ? (
+                              <span className="shrink-0 rounded-full bg-tomato-light px-2 py-0.5 text-[11px] font-semibold text-tomato">
+                                저장됨
+                              </span>
+                            ) : isCardReading ? (
+                              <span className="shrink-0 rounded-full bg-placeholder px-2 py-0.5 text-[11px] font-medium text-muted">
+                                읽는 중
+                              </span>
+                            ) : null}
+                          </div>
                           <p className="mt-1 truncate text-xs text-muted">
                             {reusedText}
                           </p>
                           <p className="mt-0.5 truncate text-xs text-muted">
                             {extraText}
                           </p>
+                          {cardError && (
+                            <p className="mt-1 break-words text-[11px] text-tomato">
+                              {cardError}
+                            </p>
+                          )}
                         </div>
-                      </>
-                    );
-
-                    if (menu.video) {
-                      const videoUrl = menu.video.url;
-                      return (
-                        <button
-                          key={menu.name}
-                          type="button"
-                          onClick={() => setCourseImportUrl(videoUrl)}
-                          className="flex w-full items-center gap-3 rounded-xl border border-line bg-background p-2.5 text-left transition-colors active:bg-placeholder"
-                        >
-                          {cardContent}
-                        </button>
-                      );
-                    }
-
-                    const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-                      `${menu.name} 레시피`,
-                    )}`;
-
-                    return (
-                      <a
-                        key={menu.name}
-                        href={searchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex w-full items-center gap-3 rounded-xl border border-line bg-background p-2.5 text-left transition-colors active:bg-placeholder"
-                      >
-                        {cardContent}
-                      </a>
+                      </button>
                     );
                   })}
                 </div>
               </div>
-            ) : isLoadingCourse ? (
-              <div className="w-full rounded-xl bg-tomato-light py-3.5 text-center text-sm font-semibold text-tomato">
-                이어 먹을 메뉴를 찾고 있어요
+            ) : isCourseMenuLoading ? (
+              <div className="rounded-xl bg-tomato-light px-4 py-4 text-center">
+                <p className="text-sm font-semibold text-tomato">
+                  이어 먹을 메뉴를 찾고 있어요
+                </p>
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-placeholder">
+                  <div
+                    className="h-full rounded-full bg-tomato transition-[width] duration-150 ease-out"
+                    style={{
+                      width: `${Math.round(activeCourseMenuJob?.progress ?? 0)}%`,
+                    }}
+                  />
+                </div>
               </div>
             ) : (
               <div>
                 <button
                   type="button"
-                  onClick={() => void handleFetchCourse()}
+                  onClick={() =>
+                    startCourseMenuJob({
+                      recipeId: recipe.id,
+                      name: recipe.name ?? "",
+                      ingredients: recipe.ingredients,
+                    })
+                  }
                   className="w-full rounded-xl bg-tomato-light py-3.5 text-sm font-semibold text-tomato transition-opacity active:opacity-80"
                 >
                   이 재료로 이어 먹기
                 </button>
-                {courseError && (
+                {courseMenuError && (
                   <p className="mt-2 text-center text-xs text-tomato">
-                    {courseError}
+                    {courseMenuError}
                   </p>
                 )}
               </div>
@@ -629,25 +622,6 @@ export function RecipeDetailView() {
           </button>
         </div>
       </main>
-
-      <ImportRecipeFlow
-        isOpen={Boolean(courseImportUrl)}
-        existingRecipes={userRecipes}
-        folders={folders}
-        defaultFolderId={recipe.folder_id}
-        initialInput={courseImportUrl ?? undefined}
-        courseFromRecipeId={recipe.id}
-        onClose={() => setCourseImportUrl(null)}
-        onSaved={(saved) => {
-          setUserRecipes((prev) => [...[...saved].reverse(), ...prev]);
-          if (saved[0]?.id) {
-            router.push(`/recipe/${saved[0].id}`);
-          }
-        }}
-        onFolderCreated={(created) => {
-          setFolders((prev) => [created, ...prev]);
-        }}
-      />
 
       {isFolderSheetOpen && (
         <div

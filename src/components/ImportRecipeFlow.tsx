@@ -25,18 +25,6 @@ import {
 } from "@/lib/recipes";
 import type { Folder, Recipe } from "@/types/recipe";
 
-export interface ImportRecipeFlowProps {
-  isOpen?: boolean;
-  existingRecipes?: Recipe[];
-  folders?: Folder[];
-  defaultFolderId?: string | null;
-  initialInput?: string;
-  courseFromRecipeId?: string | null;
-  onClose?: () => void;
-  onSaved?: (saved: Recipe[]) => void;
-  onFolderCreated?: (folder: Folder) => void;
-}
-
 function looksLikeUrl(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed || /\s/.test(trimmed)) {
@@ -70,8 +58,7 @@ function CheckIcon({ className }: { className?: string }) {
   );
 }
 
-export function ImportRecipeFlow(_props: ImportRecipeFlowProps = {}) {
-  void _props;
+export function ImportRecipeFlow() {
   const router = useRouter();
   const { user } = useAuth();
   const {
