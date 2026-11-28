@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -12,49 +11,31 @@ import {
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
+import { useImportJobs } from "@/components/ImportJobsProvider";
+import { fetchUserFolderRows } from "@/lib/folders";
 import {
   copyExternalPhotoToStorage,
   deleteRecipePhotoByUrl,
-  resizeImageToMaxSide,
   uploadRecipePhoto,
 } from "@/lib/photo";
-import { saveImageRecipes, saveImportedRecipes } from "@/lib/recipes";
-import { getSupabaseAccessToken } from "@/lib/supabase";
-import type {
-  Folder,
-  ImportApiResponse,
-  ReadImageRecipesResponse,
-  Recipe,
-} from "@/types/recipe";
+import {
+  fetchUserRecipes,
+  saveImageRecipes,
+  saveImportedRecipes,
+} from "@/lib/recipes";
+import type { Folder, Recipe } from "@/types/recipe";
 
-type FlowStep = "sheet" | "reading" | "error" | "select";
-type ImportMode = "input" | "image";
-
-type ImportResult =
-  | {
-      mode: "input";
-      data: ImportApiResponse;
-    }
-  | {
-      mode: "image";
-      data: ReadImageRecipesResponse;
-    };
-
-interface ImportRecipeFlowProps {
-  isOpen: boolean;
-  existingRecipes: Recipe[];
-  folders: Folder[];
+export interface ImportRecipeFlowProps {
+  isOpen?: boolean;
+  existingRecipes?: Recipe[];
+  folders?: Folder[];
   defaultFolderId?: string | null;
   initialInput?: string;
   courseFromRecipeId?: string | null;
-  onClose: () => void;
-  onSaved: (saved: Recipe[]) => void;
+  onClose?: () => void;
+  onSaved?: (saved: Recipe[]) => void;
   onFolderCreated?: (folder: Folder) => void;
 }
-
-const PROGRESS_DURATION_MS = 10_000;
-const MAX_WAITING_PROGRESS = 90;
-const MAX_IMPORT_IMAGES = 5;
 
 function looksLikeUrl(text: string): boolean {
   const trimmed = text.trim();
@@ -89,84 +70,69 @@ function CheckIcon({ className }: { className?: string }) {
   );
 }
 
-export function ImportRecipeFlow({
-  isOpen,
-  existingRecipes,
-  folders,
-  defaultFolderId = null,
-  initialInput,
-  courseFromRecipeId = null,
-  onClose,
-  onSaved,
-  onFolderCreated,
-}: ImportRecipeFlowProps) {
+export function ImportRecipeFlow(_props: ImportRecipeFlowProps = {}) {
+  void _props;
   const router = useRouter();
   const { user } = useAuth();
-  const [step, setStep] = useState<FlowStep>("sheet");
-  const [mode, setMode] = useState<ImportMode>("input");
+  const {
+    importJob,
+    isImportModalOpen,
+    importDefaultFolderId,
+    recipesRevision,
+    foldersRevision,
+    closeImportModal,
+    clearImportJob,
+    startImportInputJob,
+    startImportImagesJob,
+    notifyRecipesSaved,
+    notifyFolderCreated,
+  } = useImportJobs();
+
   const [inputText, setInputText] = useState("");
-  const [submittedInput, setSubmittedInput] = useState("");
-  const [selectedImageFiles, setSelectedImageFiles] = useState<File[]>([]);
-  const [progress, setProgress] = useState(0);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [suggestPhotoOnError, setSuggestPhotoOnError] = useState(false);
-  const [result, setResult] = useState<ImportResult | null>(null);
-  const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(
-    () => new Set(),
-  );
-  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(
-    defaultFolderId,
-  );
+  const [existingRecipes, setExistingRecipes] = useState<Recipe[]>([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [selectionOverride, setSelectionOverride] = useState<{
+    jobId: number;
+    indexes: Set<number>;
+  } | null>(null);
+  const [folderOverride, setFolderOverride] = useState<{
+    jobId: number;
+    folderId: string | null;
+  } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const progressTimerRef = useRef<number | null>(null);
-  const finishTimerRef = useRef<number | null>(null);
-  const hasAutoStartedRef = useRef(false);
-  const startReadingInputRef = useRef<(targetInput: string) => Promise<void>>(
-    async () => {},
-  );
-
-  const clearTimers = useCallback(() => {
-    if (progressTimerRef.current !== null) {
-      window.clearInterval(progressTimerRef.current);
-      progressTimerRef.current = null;
-    }
-    if (finishTimerRef.current !== null) {
-      window.clearTimeout(finishTimerRef.current);
-      finishTimerRef.current = null;
-    }
-  }, []);
-
-  const resetAndClose = useCallback(() => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    clearTimers();
-    hasAutoStartedRef.current = false;
-    setStep("sheet");
-    setMode("input");
-    setInputText("");
-    setSubmittedInput("");
-    setSelectedImageFiles([]);
-    setProgress(0);
-    setErrorMessage("");
-    setSuggestPhotoOnError(false);
-    setResult(null);
-    setSelectedIndexes(new Set());
-    setSelectedFolderId(defaultFolderId);
-    setIsSaving(false);
-    setSaveError("");
-    onClose();
-  }, [clearTimers, defaultFolderId, onClose]);
 
   useEffect(() => {
+    if (!isImportModalOpen || !user) {
+      return;
+    }
+
+    let active = true;
+    Promise.all([fetchUserRecipes(user.id), fetchUserFolderRows(user.id)])
+      .then(([recipeList, folderList]) => {
+        if (active) {
+          setExistingRecipes(recipeList);
+          setFolders(folderList);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to fetch recipes/folders for import:", error);
+      });
+
     return () => {
-      abortControllerRef.current?.abort();
-      clearTimers();
+      active = false;
     };
-  }, [clearTimers]);
+  }, [isImportModalOpen, user, recipesRevision, foldersRevision]);
+
+  const step = !importJob
+    ? "sheet"
+    : importJob.status === "reading"
+      ? "reading"
+      : importJob.status === "error"
+        ? "error"
+        : "select";
 
   const existingSourceUrlKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -178,6 +144,8 @@ export function ImportRecipeFlow({
     }
     return keys;
   }, [existingRecipes]);
+
+  const result = importJob?.result ?? null;
 
   const duplicateIndexes = useMemo(() => {
     const duplicates = new Set<number>();
@@ -209,6 +177,20 @@ export function ImportRecipeFlow({
       .filter((index) => !duplicateIndexes.has(index));
   }, [foundRecipes, duplicateIndexes]);
 
+  const selectedIndexes = useMemo(() => {
+    if (importJob && selectionOverride?.jobId === importJob.id) {
+      return selectionOverride.indexes;
+    }
+    return new Set<number>(selectableIndexes);
+  }, [importJob, selectionOverride, selectableIndexes]);
+
+  const selectedFolderId = useMemo(() => {
+    if (importJob && folderOverride?.jobId === importJob.id) {
+      return folderOverride.folderId;
+    }
+    return importJob?.defaultFolderId ?? importDefaultFolderId;
+  }, [importJob, folderOverride, importDefaultFolderId]);
+
   const selectedCount = useMemo(() => {
     let count = 0;
     for (const index of selectedIndexes) {
@@ -223,18 +205,24 @@ export function ImportRecipeFlow({
     selectableIndexes.length > 0 &&
     selectableIndexes.every((index) => selectedIndexes.has(index));
 
-  function startProgressBar() {
-    setProgress(0);
-    const startedAt = Date.now();
-    progressTimerRef.current = window.setInterval(() => {
-      const elapsed = Date.now() - startedAt;
-      const ratio = Math.min(elapsed / PROGRESS_DURATION_MS, 1);
-      setProgress(ratio * MAX_WAITING_PROGRESS);
-      if (ratio >= 1 && progressTimerRef.current !== null) {
-        window.clearInterval(progressTimerRef.current);
-        progressTimerRef.current = null;
-      }
-    }, 50);
+  function handleDismissFinished() {
+    setInputText("");
+    setSaveError("");
+    setIsSaving(false);
+    setSelectionOverride(null);
+    setFolderOverride(null);
+    clearImportJob();
+    closeImportModal();
+  }
+
+  function handleCloseSheet() {
+    setInputText("");
+    setSaveError("");
+    closeImportModal();
+  }
+
+  function handleMinimizeReading() {
+    closeImportModal();
   }
 
   async function handlePaste() {
@@ -248,230 +236,16 @@ export function ImportRecipeFlow({
     }
   }
 
-  async function startReadingInput(targetInput: string) {
-    const trimmed = targetInput.trim();
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = inputText.trim();
     if (!trimmed) {
       return;
     }
-
-    abortControllerRef.current?.abort();
-    clearTimers();
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    setMode("input");
-    setSubmittedInput(trimmed);
-    setSelectedImageFiles([]);
-    setErrorMessage("");
-    setSuggestPhotoOnError(false);
     setSaveError("");
-    setResult(null);
-    setSelectedIndexes(new Set());
-    setSelectedFolderId(defaultFolderId);
-    setStep("reading");
-    startProgressBar();
-
-    try {
-      const accessToken = await getSupabaseAccessToken();
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (accessToken) {
-        headers.Authorization = `Bearer ${accessToken}`;
-      }
-
-      const response = await fetch("/api/import", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ input: trimmed }),
-        signal: controller.signal,
-      });
-
-      const data = (await response.json()) as
-        | ImportApiResponse
-        | { error?: string; suggestPhoto?: boolean };
-
-      if (controller.signal.aborted) {
-        return;
-      }
-
-      clearTimers();
-
-      if (!response.ok || "error" in data || !("recipes" in data)) {
-        const message =
-          "error" in data && typeof data.error === "string" && data.error.trim()
-            ? data.error
-            : "레시피를 읽는 중 문제가 생겼어요";
-        setErrorMessage(message);
-        setSuggestPhotoOnError(
-          "suggestPhoto" in data && Boolean(data.suggestPhoto),
-        );
-        setStep("error");
-        return;
-      }
-
-      if (!Array.isArray(data.recipes) || data.recipes.length === 0) {
-        setErrorMessage("이 영상에서 레시피를 찾지 못했어요");
-        setStep("error");
-        return;
-      }
-
-      const initialSelected = new Set<number>();
-      data.recipes.forEach((recipe, index) => {
-        if (!data.source_url) {
-          initialSelected.add(index);
-          return;
-        }
-        const key = `${data.source_url}::${recipe.name.trim()}`;
-        if (!existingSourceUrlKeys.has(key)) {
-          initialSelected.add(index);
-        }
-      });
-
-      setProgress(100);
-      setResult({ mode: "input", data });
-      setSelectedIndexes(initialSelected);
-      finishTimerRef.current = window.setTimeout(() => {
-        setStep("select");
-      }, 280);
-    } catch (error) {
-      if (controller.signal.aborted) {
-        return;
-      }
-      clearTimers();
-      console.error("Failed to import recipe:", error);
-      setErrorMessage("레시피를 읽는 중 문제가 생겼어요");
-      setStep("error");
-    }
-  }
-
-  useEffect(() => {
-    startReadingInputRef.current = startReadingInput;
-  });
-
-  useEffect(() => {
-    if (!isOpen) {
-      hasAutoStartedRef.current = false;
-      return;
-    }
-
-    const trimmedInitial = initialInput?.trim();
-    if (!trimmedInitial || hasAutoStartedRef.current) {
-      return;
-    }
-
-    hasAutoStartedRef.current = true;
-    const timerId = window.setTimeout(() => {
-      void startReadingInputRef.current(trimmedInitial);
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timerId);
-    };
-  }, [isOpen, initialInput]);
-
-  async function startReadingImages(files: File[]) {
-    const picked = files.slice(0, MAX_IMPORT_IMAGES);
-    if (picked.length === 0) {
-      return;
-    }
-
-    abortControllerRef.current?.abort();
-    clearTimers();
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    setMode("image");
-    setSelectedImageFiles(picked);
-    setSubmittedInput("");
-    setErrorMessage("");
-    setSuggestPhotoOnError(false);
-    setSaveError("");
-    setResult(null);
-    setSelectedIndexes(new Set());
-    setSelectedFolderId(defaultFolderId);
-    setStep("reading");
-    startProgressBar();
-
-    try {
-      const formData = new FormData();
-      const resizedBlobs = await Promise.all(
-        picked.map((file) => resizeImageToMaxSide(file, 1600)),
-      );
-
-      if (controller.signal.aborted) {
-        return;
-      }
-
-      resizedBlobs.forEach((blob, index) => {
-        formData.append("images", blob, `image-${index + 1}.jpg`);
-      });
-
-      const accessToken = await getSupabaseAccessToken();
-      const headers: Record<string, string> = {};
-      if (accessToken) {
-        headers.Authorization = `Bearer ${accessToken}`;
-      }
-
-      const response = await fetch("/api/read-images", {
-        method: "POST",
-        headers,
-        body: formData,
-        signal: controller.signal,
-      });
-
-      const data = (await response.json()) as
-        | ReadImageRecipesResponse
-        | { error?: string };
-
-      if (controller.signal.aborted) {
-        return;
-      }
-
-      clearTimers();
-
-      if (!response.ok || "error" in data || !("recipes" in data)) {
-        const message =
-          "error" in data && typeof data.error === "string" && data.error.trim()
-            ? data.error
-            : "사진을 분석하는 중 문제가 생겼어요";
-        setErrorMessage(message);
-        setStep("error");
-        return;
-      }
-
-      if (!Array.isArray(data.recipes) || data.recipes.length === 0) {
-        setErrorMessage("이 사진에서 레시피를 찾지 못했어요");
-        setStep("error");
-        return;
-      }
-
-      const initialSelected = new Set<number>(
-        data.recipes.map((_, index) => index),
-      );
-
-      setProgress(100);
-      setResult({ mode: "image", data });
-      setSelectedIndexes(initialSelected);
-      finishTimerRef.current = window.setTimeout(() => {
-        setStep("select");
-      }, 280);
-    } catch (error) {
-      if (controller.signal.aborted) {
-        return;
-      }
-      clearTimers();
-      console.error("Failed to read recipes from images:", error);
-      setErrorMessage("사진을 분석하는 중 문제가 생겼어요");
-      setStep("error");
-    }
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void startReadingInput(inputText);
+    setSelectionOverride(null);
+    setFolderOverride(null);
+    startImportInputJob(trimmed, importDefaultFolderId);
   }
 
   function handleImageInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -481,47 +255,69 @@ export function ImportRecipeFlow({
     if (files.length === 0) {
       return;
     }
-    void startReadingImages(files);
+    setSaveError("");
+    setSelectionOverride(null);
+    setFolderOverride(null);
+    startImportImagesJob(
+      files,
+      importJob?.defaultFolderId ?? importDefaultFolderId,
+    );
   }
 
   function handleRetry() {
-    if (mode === "image") {
-      void startReadingImages(selectedImageFiles);
+    if (!importJob) {
+      return;
+    }
+    setSaveError("");
+    setSelectionOverride(null);
+    if (importJob.mode === "image") {
+      startImportImagesJob(
+        importJob.selectedImageFiles,
+        importJob.defaultFolderId,
+      );
     } else {
-      void startReadingInput(submittedInput);
+      startImportInputJob(importJob.submittedInput, importJob.defaultFolderId);
     }
   }
 
   function handleToggleAll() {
-    if (selectableIndexes.length === 0) {
+    if (!importJob || selectableIndexes.length === 0) {
       return;
     }
 
     if (allSelectableChecked) {
-      setSelectedIndexes(new Set());
+      setSelectionOverride({ jobId: importJob.id, indexes: new Set() });
     } else {
-      setSelectedIndexes(new Set(selectableIndexes));
+      setSelectionOverride({
+        jobId: importJob.id,
+        indexes: new Set(selectableIndexes),
+      });
     }
   }
 
   function handleToggleRecipe(index: number) {
-    if (duplicateIndexes.has(index)) {
+    if (!importJob || duplicateIndexes.has(index)) {
       return;
     }
 
-    setSelectedIndexes((prev) => {
-      const next = new Set(prev);
-      if (next.has(index)) {
-        next.delete(index);
-      } else {
-        next.add(index);
-      }
-      return next;
-    });
+    const next = new Set(selectedIndexes);
+    if (next.has(index)) {
+      next.delete(index);
+    } else {
+      next.add(index);
+    }
+    setSelectionOverride({ jobId: importJob.id, indexes: next });
+  }
+
+  function handleChangeFolder(folderId: string | null) {
+    if (!importJob) {
+      return;
+    }
+    setFolderOverride({ jobId: importJob.id, folderId });
   }
 
   async function handleSave() {
-    if (!result || selectedCount === 0 || isSaving) {
+    if (!importJob || !result || selectedCount === 0 || isSaving) {
       return;
     }
 
@@ -555,11 +351,10 @@ export function ImportRecipeFlow({
           videoId: result.data.video_id ?? null,
           photoUrl: uploadedPhotoUrl,
           folderId: selectedFolderId,
-          courseFrom: courseFromRecipeId ?? null,
           recipes: recipesToSave,
         });
-        onSaved(saved);
-        resetAndClose();
+        notifyRecipesSaved(saved);
+        handleDismissFinished();
         return;
       }
 
@@ -571,7 +366,7 @@ export function ImportRecipeFlow({
         return;
       }
 
-      const firstPhoto = selectedImageFiles[0];
+      const firstPhoto = importJob.selectedImageFiles[0];
       if (firstPhoto) {
         const uploaded = await uploadRecipePhoto(firstPhoto, user?.id);
         uploadedPhotoUrl = uploaded.publicUrl;
@@ -583,8 +378,8 @@ export function ImportRecipeFlow({
         folderId: selectedFolderId,
         recipes: recipesToSave,
       });
-      onSaved(saved);
-      resetAndClose();
+      notifyRecipesSaved(saved);
+      handleDismissFinished();
     } catch (error) {
       console.error("Failed to save recipes:", error);
       if (uploadedPhotoUrl) {
@@ -595,7 +390,7 @@ export function ImportRecipeFlow({
     }
   }
 
-  if (!isOpen) {
+  if (!isImportModalOpen) {
     return null;
   }
 
@@ -610,10 +405,10 @@ export function ImportRecipeFlow({
         className="hidden"
       />
 
-      {step === "sheet" && !initialInput?.trim() && (
+      {step === "sheet" && (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/35"
-          onClick={resetAndClose}
+          onClick={handleCloseSheet}
         >
           <div
             className="w-full max-w-[430px] rounded-t-2xl bg-background px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(31,26,23,0.12)]"
@@ -623,7 +418,10 @@ export function ImportRecipeFlow({
               레시피 가져오기
             </h2>
 
-            <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3.5">
+            <form
+              onSubmit={handleSubmit}
+              className="mt-4 flex flex-col gap-3.5"
+            >
               <div className="flex items-start gap-2 rounded-xl border border-line bg-background px-3.5 py-2.5 focus-within:border-tomato">
                 <textarea
                   rows={3}
@@ -668,10 +466,10 @@ export function ImportRecipeFlow({
               <button
                 type="button"
                 onClick={() => {
-                  const targetUrl = defaultFolderId
-                    ? `/recipe/new?folderId=${encodeURIComponent(defaultFolderId)}`
+                  const targetUrl = importDefaultFolderId
+                    ? `/recipe/new?folderId=${encodeURIComponent(importDefaultFolderId)}`
                     : "/recipe/new";
-                  resetAndClose();
+                  handleCloseSheet();
                   router.push(targetUrl);
                 }}
                 className="w-full rounded-xl border border-line bg-background py-3 text-sm font-medium text-foreground"
@@ -683,30 +481,16 @@ export function ImportRecipeFlow({
         </div>
       )}
 
-      {step === "reading" && (
+      {step === "reading" && importJob && (
         <div className="fixed inset-0 z-40 flex justify-center bg-background">
           <div className="flex h-full w-full max-w-[430px] flex-col bg-background">
-            <header className="flex items-center px-4 py-4">
+            <header className="flex items-center px-5 py-4">
               <button
                 type="button"
-                onClick={resetAndClose}
-                aria-label="취소"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-foreground"
+                onClick={handleMinimizeReading}
+                className="text-sm font-medium text-foreground"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M6 6L18 18M18 6L6 18"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                닫기
               </button>
             </header>
 
@@ -718,15 +502,15 @@ export function ImportRecipeFlow({
               <div className="mt-6 h-2 w-full overflow-hidden rounded-full bg-placeholder">
                 <div
                   className="h-full rounded-full bg-tomato transition-[width] duration-150 ease-out"
-                  style={{ width: `${Math.round(progress)}%` }}
+                  style={{ width: `${Math.round(importJob.progress)}%` }}
                 />
               </div>
 
               <p className="mt-4 w-full truncate text-xs text-muted">
-                {mode === "image"
-                  ? `사진 ${selectedImageFiles.length}장`
-                  : looksLikeUrl(submittedInput)
-                    ? submittedInput
+                {importJob.mode === "image"
+                  ? `사진 ${importJob.selectedImageFiles.length}장`
+                  : looksLikeUrl(importJob.submittedInput)
+                    ? importJob.submittedInput
                     : "붙여넣은 글"}
               </p>
             </main>
@@ -734,13 +518,13 @@ export function ImportRecipeFlow({
         </div>
       )}
 
-      {step === "error" && (
+      {step === "error" && importJob && (
         <div className="fixed inset-0 z-40 flex justify-center bg-background">
           <div className="flex h-full w-full max-w-[430px] flex-col bg-background">
             <header className="flex items-center px-4 py-4">
               <button
                 type="button"
-                onClick={resetAndClose}
+                onClick={handleDismissFinished}
                 aria-label="닫기"
                 className="flex h-10 w-10 items-center justify-center rounded-full text-foreground"
               >
@@ -763,11 +547,11 @@ export function ImportRecipeFlow({
 
             <main className="flex flex-1 flex-col items-center justify-center px-7 pb-20 text-center">
               <p className="text-[15px] font-medium leading-relaxed text-foreground">
-                {errorMessage}
+                {importJob.errorMessage}
               </p>
 
               <div className="mt-6 flex w-full flex-col gap-2.5">
-                {suggestPhotoOnError && (
+                {importJob.suggestPhotoOnError && (
                   <button
                     type="button"
                     onClick={() => imageInputRef.current?.click()}
@@ -780,7 +564,7 @@ export function ImportRecipeFlow({
                   type="button"
                   onClick={handleRetry}
                   className={`w-full rounded-xl py-3.5 text-[15px] font-semibold ${
-                    suggestPhotoOnError
+                    importJob.suggestPhotoOnError
                       ? "border border-line bg-background text-foreground"
                       : "bg-tomato text-white"
                   }`}
@@ -789,7 +573,7 @@ export function ImportRecipeFlow({
                 </button>
                 <button
                   type="button"
-                  onClick={resetAndClose}
+                  onClick={handleDismissFinished}
                   className="w-full rounded-xl border border-line bg-background py-3.5 text-[15px] font-medium text-foreground"
                 >
                   닫기
@@ -800,13 +584,13 @@ export function ImportRecipeFlow({
         </div>
       )}
 
-      {step === "select" && (
+      {step === "select" && importJob && (
         <div className="fixed inset-0 z-40 flex justify-center bg-background">
           <div className="flex h-full w-full max-w-[430px] flex-col bg-background">
             <header className="flex items-center px-4 pt-4 pb-2">
               <button
                 type="button"
-                onClick={resetAndClose}
+                onClick={handleDismissFinished}
                 aria-label="닫기"
                 disabled={isSaving}
                 className="flex h-10 w-10 items-center justify-center rounded-full text-foreground disabled:opacity-40"
@@ -914,8 +698,11 @@ export function ImportRecipeFlow({
                 <FolderPicker
                   folders={folders}
                   value={selectedFolderId}
-                  onChange={setSelectedFolderId}
-                  onFolderCreated={onFolderCreated}
+                  onChange={handleChangeFolder}
+                  onFolderCreated={(created) => {
+                    setFolders((prev) => [created, ...prev]);
+                    notifyFolderCreated(created);
+                  }}
                   disabled={isSaving}
                 />
               </div>

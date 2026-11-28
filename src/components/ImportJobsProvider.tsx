@@ -228,13 +228,7 @@ interface StatusPillEntry {
   clickable: boolean;
 }
 
-export function ImportJobsProvider({
-  children,
-  renderImportOverlay,
-}: {
-  children: ReactNode;
-  renderImportOverlay?: () => ReactNode;
-}) {
+export function ImportJobsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [importJob, setImportJob] = useState<BackgroundImportJob | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -1069,7 +1063,6 @@ export function ImportJobsProvider({
   return (
     <ImportJobsContext.Provider value={contextValue}>
       {children}
-      {renderImportOverlay?.()}
       {activePill && (
         <div
           className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[430px]"

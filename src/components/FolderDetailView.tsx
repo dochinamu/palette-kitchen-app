@@ -5,12 +5,11 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
-import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
+import { useImportJobs } from "@/components/ImportJobsProvider";
 import { RecipeCover } from "@/components/RecipeCover";
 import {
   deleteUserFolder,
   fetchFolderById,
-  fetchUserFolderRows,
   renameUserFolder,
 } from "@/lib/folders";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
@@ -21,14 +20,13 @@ export function FolderDetailView() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { user, isReady } = useAuth();
+  const { openImportSheet, recipesRevision, foldersRevision } = useImportJobs();
   const folderParam = typeof params?.id === "string" ? params.id : "";
   const isNoneFolder = folderParam === "none";
 
   const [folder, setFolder] = useState<Folder | null>(null);
-  const [folders, setFolders] = useState<Folder[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
@@ -56,15 +54,10 @@ export function FolderDetailView() {
       ? Promise.resolve<Folder | null>(null)
       : fetchFolderById(folderParam, user.id);
 
-    Promise.all([
-      folderPromise,
-      fetchUserFolderRows(user.id),
-      fetchUserRecipes(user.id),
-    ])
-      .then(([foundFolder, allFolders, allRecipes]) => {
+    Promise.all([folderPromise, fetchUserRecipes(user.id)])
+      .then(([foundFolder, allRecipes]) => {
         if (active) {
           setFolder(foundFolder);
-          setFolders(allFolders);
           setRecipes(allRecipes);
           setLoadedKey(key);
         }
@@ -79,7 +72,15 @@ export function FolderDetailView() {
     return () => {
       active = false;
     };
-  }, [isReady, user, folderParam, isNoneFolder, router]);
+  }, [
+    isReady,
+    user,
+    folderParam,
+    isNoneFolder,
+    router,
+    recipesRevision,
+    foldersRevision,
+  ]);
 
   const isLoading =
     !isReady || (currentKey !== null && loadedKey !== currentKey);
@@ -87,10 +88,6 @@ export function FolderDetailView() {
   const allUserRecipes = useMemo(
     () => (user ? recipes : []),
     [user, recipes],
-  );
-  const visibleFolders = useMemo(
-    () => (user ? folders : []),
-    [user, folders],
   );
 
   const folderRecipes = useMemo(() => {
@@ -128,9 +125,6 @@ export function FolderDetailView() {
         name: trimmed,
       });
       setFolder(updated);
-      setFolders((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
-      );
       setIsRenameOpen(false);
     } catch (error) {
       console.error("Failed to rename folder:", error);
@@ -254,20 +248,12 @@ export function FolderDetailView() {
         )}
       </main>
 
-      <FloatingAddButton onClick={() => setIsImportOpen(true)} />
-
-      <ImportRecipeFlow
-        isOpen={isImportOpen}
-        existingRecipes={allUserRecipes}
-        folders={visibleFolders}
-        defaultFolderId={isNoneFolder ? null : folderParam}
-        onClose={() => setIsImportOpen(false)}
-        onSaved={(saved) => {
-          setRecipes((prev) => [...[...saved].reverse(), ...prev]);
-        }}
-        onFolderCreated={(created) => {
-          setFolders((prev) => [created, ...prev]);
-        }}
+      <FloatingAddButton
+        onClick={() =>
+          openImportSheet({
+            defaultFolderId: isNoneFolder ? null : folderParam,
+          })
+        }
       />
 
       {isMenuOpen && (

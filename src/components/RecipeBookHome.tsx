@@ -13,7 +13,7 @@ import { fredoka } from "@/app/fonts";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
-import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
+import { useImportJobs } from "@/components/ImportJobsProvider";
 import { RecipeCover } from "@/components/RecipeCover";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { fetchUserRecipes } from "@/lib/recipes";
@@ -110,6 +110,7 @@ function normalizeSearchText(text: string): string {
 
 export function RecipeBookHome() {
   const { user, isReady } = useAuth();
+  const { openImportSheet, recipesRevision, foldersRevision } = useImportJobs();
   const activeTab = useSyncExternalStore(
     subscribeHomeTab,
     getHomeTabSnapshot,
@@ -119,7 +120,6 @@ export function RecipeBookHome() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
-  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const { isSearching, query: searchQuery } = useSyncExternalStore(
     subscribeHomeSearch,
@@ -156,7 +156,7 @@ export function RecipeBookHome() {
     return () => {
       active = false;
     };
-  }, [isReady, user]);
+  }, [isReady, user, recipesRevision, foldersRevision]);
 
   const isLoading = !isReady || (Boolean(user) && loadedUserId !== user?.id);
   const visibleRecipes = useMemo(
@@ -517,21 +517,10 @@ export function RecipeBookHome() {
       </main>
 
       {!isSearching && (
-        <FloatingAddButton onClick={() => setIsImportOpen(true)} />
+        <FloatingAddButton
+          onClick={() => openImportSheet({ defaultFolderId: null })}
+        />
       )}
-
-      <ImportRecipeFlow
-        isOpen={isImportOpen}
-        existingRecipes={visibleRecipes}
-        folders={visibleFolders}
-        onClose={() => setIsImportOpen(false)}
-        onSaved={(saved) => {
-          setRecipes((prev) => [...[...saved].reverse(), ...prev]);
-        }}
-        onFolderCreated={(created) => {
-          setFolders((prev) => [created, ...prev]);
-        }}
-      />
 
       {isNewFolderOpen && (
         <div
