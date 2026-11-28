@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
-import { CourseTree } from "@/components/CourseTree";
+import { CourseSequence } from "@/components/CourseSequence";
 import {
   getCourseCardJobKey,
   useImportJobs,
@@ -415,7 +415,7 @@ export function RecipeDetailView() {
               이어 먹는 끼니
             </h2>
             <div className="mt-3">
-              <CourseTree tree={courseTree} currentRecipeId={recipe.id} />
+              <CourseSequence tree={courseTree} currentRecipeId={recipe.id} />
             </div>
           </section>
         )}
