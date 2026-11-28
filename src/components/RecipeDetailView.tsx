@@ -65,9 +65,6 @@ export function RecipeDetailView() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [userRecipes, setUserRecipes] = useState<Recipe[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(
-    () => new Set(),
-  );
   const [isCourseExpanded, setIsCourseExpanded] = useState(false);
   const [isLoadingCourse, setIsLoadingCourse] = useState(false);
   const [courseError, setCourseError] = useState("");
@@ -100,7 +97,6 @@ export function RecipeDetailView() {
           setRecipe(found);
           setFolders(folderList);
           setUserRecipes(allRecipes);
-          setCheckedIngredients(new Set());
           setIsCourseExpanded(false);
           setIsLoadingCourse(false);
           setCourseError("");
@@ -209,18 +205,6 @@ export function RecipeDetailView() {
     } finally {
       setIsLoadingCourse(false);
     }
-  }
-
-  function handleToggleIngredient(index: number) {
-    setCheckedIngredients((prev) => {
-      const next = new Set(prev);
-      if (next.has(index)) {
-        next.delete(index);
-      } else {
-        next.add(index);
-      }
-      return next;
-    });
   }
 
   async function handleSelectFolder(nextFolderId: string | null) {
@@ -496,59 +480,22 @@ export function RecipeDetailView() {
           </h2>
 
           <ul className="mt-3 divide-y divide-line border-t border-line">
-            {recipe.ingredients.map((ingredient, index) => {
-              const isChecked = checkedIngredients.has(index);
+            {recipe.ingredients.map((ingredient, index) => (
+              <li
+                key={`${ingredient.name}-${index}`}
+                className="flex items-center justify-between gap-3 py-3.5"
+              >
+                <span className="min-w-0 flex-1 break-words text-[15px] leading-snug text-foreground">
+                  {ingredient.name}
+                </span>
 
-              return (
-                <li key={`${ingredient.name}-${index}`}>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleIngredient(index)}
-                    className="flex w-full items-center gap-3 py-3.5 text-left"
-                  >
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                        isChecked
-                          ? "border-tomato bg-tomato text-white"
-                          : "border-line bg-background text-transparent"
-                      }`}
-                    >
-                      <svg
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-3 w-3"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M3.5 8.5L6.5 11.5L12.5 4.5"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </span>
-
-                    <span
-                      className={`min-w-0 flex-1 break-words text-[15px] leading-snug ${
-                        isChecked
-                          ? "text-muted line-through"
-                          : "text-foreground"
-                      }`}
-                    >
-                      {ingredient.name}
-                    </span>
-
-                    {ingredient.amount ? (
-                      <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
-                        {ingredient.amount}
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
+                {ingredient.amount ? (
+                  <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
+                    {ingredient.amount}
+                  </span>
+                ) : null}
+              </li>
+            ))}
           </ul>
         </section>
 
