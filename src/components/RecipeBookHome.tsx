@@ -11,15 +11,17 @@ import {
 import Link from "next/link";
 import { fredoka } from "@/app/fonts";
 import { useAuth } from "@/components/AnonymousAuthProvider";
+import { CourseTree } from "@/components/CourseTree";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import { RecipeCover } from "@/components/RecipeCover";
+import { buildCourseTrees } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Folder, Recipe } from "@/types/recipe";
 
-type HomeTab = "cookbooks" | "all";
+type HomeTab = "cookbooks" | "courses" | "all";
 
 const HOME_TAB_STORAGE_KEY = "palette-kitchen:home-tab";
 const HOME_TAB_CHANGE_EVENT = "palette-kitchen:home-tab-change";
@@ -94,7 +96,10 @@ function subscribeHomeTab(callback: () => void) {
 function getHomeTabSnapshot(): HomeTab {
   try {
     const stored = window.localStorage.getItem(HOME_TAB_STORAGE_KEY);
-    return stored === "all" ? "all" : "cookbooks";
+    if (stored === "all" || stored === "courses") {
+      return stored;
+    }
+    return "cookbooks";
   } catch {
     return "cookbooks";
   }
@@ -186,6 +191,11 @@ export function RecipeBookHome() {
 
   const uncategorizedRecipes = useMemo(
     () => visibleRecipes.filter((recipe) => !recipe.folder_id),
+    [visibleRecipes],
+  );
+
+  const courseTrees = useMemo(
+    () => buildCourseTrees(visibleRecipes),
     [visibleRecipes],
   );
 
@@ -290,6 +300,21 @@ export function RecipeBookHome() {
 
           <button
             type="button"
+            onClick={() => handleSelectTab("courses")}
+            className={`relative pb-2.5 text-[15px] transition-colors ${
+              activeTab === "courses"
+                ? "font-bold text-foreground"
+                : "font-medium text-muted"
+            }`}
+          >
+            코스
+            {activeTab === "courses" && (
+              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-tomato" />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleSelectTab("all")}
             className={`relative pb-2.5 text-[15px] transition-colors ${
               activeTab === "all"
@@ -362,21 +387,32 @@ export function RecipeBookHome() {
 
       <main className="flex flex-1 flex-col px-5 pt-1 pb-[calc(100px+env(safe-area-inset-bottom,0px))]">
         {isLoading ? (
-          <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="flex flex-col">
+          activeTab === "courses" ? (
+            <div className="flex flex-col gap-4">
+              {Array.from({ length: 3 }).map((_, index) => (
                 <div
-                  className={`${
-                    activeTab === "all" ? "aspect-[4/3] rounded-xl" : "aspect-square rounded-2xl"
-                  } w-full animate-pulse bg-placeholder`}
+                  key={index}
+                  className="h-16 w-full animate-pulse rounded-xl bg-placeholder"
                 />
-                <div className="mt-2.5 h-4 w-2/3 animate-pulse rounded bg-placeholder" />
-                {activeTab === "cookbooks" && (
-                  <div className="mt-1.5 h-3 w-1/3 animate-pulse rounded bg-placeholder" />
-                )}
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-5">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div key={index} className="flex flex-col">
+                  <div
+                    className={`${
+                      activeTab === "all" ? "aspect-[4/3] rounded-xl" : "aspect-square rounded-2xl"
+                    } w-full animate-pulse bg-placeholder`}
+                  />
+                  <div className="mt-2.5 h-4 w-2/3 animate-pulse rounded bg-placeholder" />
+                  {activeTab === "cookbooks" && (
+                    <div className="mt-1.5 h-3 w-1/3 animate-pulse rounded bg-placeholder" />
+                  )}
+                </div>
+              ))}
+            </div>
+          )
         ) : isSearching ? (
           searchResults.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
@@ -401,6 +437,28 @@ export function RecipeBookHome() {
                     {recipe.name}
                   </p>
                 </Link>
+              ))}
+            </div>
+          )
+        ) : activeTab === "courses" ? (
+          courseTrees.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
+              <p className="text-[15px] font-medium text-foreground">
+                아직 이어 먹은 끼니가 없어요
+              </p>
+              <p className="mt-1.5 text-sm text-muted">
+                레시피에서 이 재료로 이어 먹기를 눌러 보세요
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col divide-y divide-line">
+              {courseTrees.map((tree, index) => (
+                <div
+                  key={tree.root.recipe.id}
+                  className={index === 0 ? "pb-6" : "py-6"}
+                >
+                  <CourseTree tree={tree} />
+                </div>
               ))}
             </div>
           )
