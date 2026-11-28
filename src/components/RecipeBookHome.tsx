@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { fredoka } from "@/app/fonts";
 import { useAuth } from "@/components/AnonymousAuthProvider";
-import { CourseTree } from "@/components/CourseTree";
+import { CourseStack } from "@/components/CourseStack";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
 import { useImportJobs } from "@/components/ImportJobsProvider";
@@ -388,12 +388,13 @@ export function RecipeBookHome() {
       <main className="flex flex-1 flex-col px-5 pt-1 pb-[calc(100px+env(safe-area-inset-bottom,0px))]">
         {isLoading ? (
           activeTab === "courses" ? (
-            <div className="flex flex-col gap-4">
-              {Array.from({ length: 3 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="h-16 w-full animate-pulse rounded-xl bg-placeholder"
-                />
+            <div className="flex flex-col gap-7">
+              {Array.from({ length: 2 }).map((_, index) => (
+                <div key={index} className="flex flex-col">
+                  <div className="aspect-[4/3] w-full animate-pulse rounded-2xl bg-placeholder" />
+                  <div className="mt-3 h-4 w-1/2 animate-pulse rounded bg-placeholder" />
+                  <div className="mt-1.5 h-3 w-12 animate-pulse rounded bg-placeholder" />
+                </div>
               ))}
             </div>
           ) : (
@@ -451,14 +452,9 @@ export function RecipeBookHome() {
               </p>
             </div>
           ) : (
-            <div className="flex flex-col divide-y divide-line">
-              {courseTrees.map((tree, index) => (
-                <div
-                  key={tree.root.recipe.id}
-                  className={index === 0 ? "pb-6" : "py-6"}
-                >
-                  <CourseTree tree={tree} />
-                </div>
+            <div className="flex flex-col gap-7">
+              {courseTrees.map((tree) => (
+                <CourseStack key={tree.root.recipe.id} tree={tree} />
               ))}
             </div>
           )
