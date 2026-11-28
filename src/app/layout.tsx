@@ -20,6 +20,11 @@ export const metadata: Metadata = {
     title: "Palette Kitchen",
     description: "저장만 하던 레시피가 오늘 저녁이 돼요",
   },
+  appleWebApp: {
+    capable: true,
+    title: "팔레트키친",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {

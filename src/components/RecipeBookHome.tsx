@@ -16,6 +16,11 @@ import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import { RecipeCover } from "@/components/RecipeCover";
+import {
+  getBrowserEnvServerSnapshot,
+  getBrowserEnvSnapshot,
+  subscribeBrowserEnv,
+} from "@/lib/browser-env";
 import { buildCourseTrees } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { fetchUserRecipes } from "@/lib/recipes";
@@ -27,6 +32,8 @@ const HOME_TAB_STORAGE_KEY = "palette-kitchen:home-tab";
 const HOME_TAB_CHANGE_EVENT = "palette-kitchen:home-tab-change";
 const HOME_SEARCH_STORAGE_KEY = "palette-kitchen:home-search";
 const HOME_SEARCH_CHANGE_EVENT = "palette-kitchen:home-search-change";
+const HOME_GUIDE_DISMISSED_KEY = "pk-home-guide-dismissed";
+const HOME_GUIDE_DISMISSED_EVENT = "palette-kitchen:home-guide-dismissed";
 
 interface HomeSearchState {
   isSearching: boolean;
@@ -109,6 +116,27 @@ function getHomeTabServerSnapshot(): HomeTab {
   return "cookbooks";
 }
 
+function subscribeHomeGuideDismissed(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(HOME_GUIDE_DISMISSED_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(HOME_GUIDE_DISMISSED_EVENT, callback);
+  };
+}
+
+function getHomeGuideDismissedSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(HOME_GUIDE_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function getHomeGuideDismissedServerSnapshot(): boolean {
+  return true;
+}
+
 function normalizeSearchText(text: string): string {
   return text.replace(/\s+/g, "").toLowerCase();
 }
@@ -121,6 +149,21 @@ export function RecipeBookHome() {
     getHomeTabSnapshot,
     getHomeTabServerSnapshot,
   );
+  const browserEnv = useSyncExternalStore(
+    subscribeBrowserEnv,
+    getBrowserEnvSnapshot,
+    getBrowserEnvServerSnapshot,
+  );
+  const isHomeGuideDismissed = useSyncExternalStore(
+    subscribeHomeGuideDismissed,
+    getHomeGuideDismissedSnapshot,
+    getHomeGuideDismissedServerSnapshot,
+  );
+  const showHomeGuideBanner =
+    (browserEnv.isIOS || browserEnv.isAndroid) &&
+    browserEnv.inAppBrowser === null &&
+    !browserEnv.isStandalone &&
+    !isHomeGuideDismissed;
 
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -235,6 +278,15 @@ export function RecipeBookHome() {
     searchInputRef.current?.blur();
   }
 
+  function handleDismissHomeGuideBanner() {
+    try {
+      window.localStorage.setItem(HOME_GUIDE_DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
+    window.dispatchEvent(new Event(HOME_GUIDE_DISMISSED_EVENT));
+  }
+
   function handleSelectTab(nextTab: HomeTab) {
     try {
       window.localStorage.setItem(HOME_TAB_STORAGE_KEY, nextTab);
@@ -278,6 +330,53 @@ export function RecipeBookHome() {
         >
           Palette Kitchen
         </h1>
+
+        {showHomeGuideBanner && (
+          <div className="mt-3 flex items-center rounded-xl bg-placeholder pr-1.5">
+            <Link
+              href="/guide/home-screen"
+              className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pr-1 pl-3.5 text-xs font-medium text-foreground"
+            >
+              <span className="truncate">홈 화면에 아이콘 추가하기</span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-4 w-4 shrink-0 text-muted"
+                aria-hidden="true"
+              >
+                <path
+                  d="M9 6L15 12L9 18"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </Link>
+            <button
+              type="button"
+              onClick={handleDismissHomeGuideBanner}
+              aria-label="닫기"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-3.5 w-3.5"
+                aria-hidden="true"
+              >
+                <path
+                  d="M7 7L17 17M17 7L7 17"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        )}
 
         <nav
           aria-label="홈 탭"
