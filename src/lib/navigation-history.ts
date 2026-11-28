@@ -8,6 +8,10 @@ export function markPopState() {
   }
 }
 
+export function markReplace(pathname: string) {
+  pendingReplacePathname = pathname;
+}
+
 export function recordPathname(pathname: string) {
   if (stack.length === 0) {
     stack.push(pathname);
@@ -70,6 +74,6 @@ export function navigateBackOrFallback(
     return;
   }
 
-  pendingReplacePathname = fallbackUrl;
+  markReplace(fallbackUrl);
   router.replace(fallbackUrl);
 }

@@ -1,8 +1,12 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BowlIcon } from "@/components/BowlIcon";
 import { getRecipeCardImageUrl } from "@/components/RecipeCover";
 import { flattenCourseTree, type CourseTreeData } from "@/lib/course-tree";
+import { markReplace } from "@/lib/navigation-history";
 
 interface CourseSequenceProps {
   tree: CourseTreeData;
@@ -13,6 +17,7 @@ export function CourseSequence({
   tree,
   currentRecipeId = null,
 }: CourseSequenceProps) {
+  const router = useRouter();
   const meals = flattenCourseTree(tree);
 
   return (
@@ -27,10 +32,30 @@ export function CourseSequence({
             ? meal.sharedIngredients.join(", ")
             : "";
 
+        const href = `/recipe/${meal.recipe.id}`;
+
         return (
           <li key={meal.recipe.id}>
             <Link
-              href={`/recipe/${meal.recipe.id}`}
+              href={href}
+              onClick={(event) => {
+                // 상세 화면 안에서 같은 코스의 다른 끼니로 옮길 때는 기록을 쌓지 않고 바꿔요.
+                if (
+                  !currentRecipeId ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                if (isCurrent) {
+                  return;
+                }
+                markReplace(href);
+                router.replace(href);
+              }}
               className={`flex items-center gap-3 px-3 py-2.5 ${
                 isCurrent ? "bg-tomato-light" : "bg-background"
               }`}

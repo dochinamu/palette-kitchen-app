@@ -13,7 +13,7 @@ import {
 } from "@/components/ImportJobsProvider";
 import { findCourseTreeForRecipe } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
-import { navigateBackOrFallback } from "@/lib/navigation-history";
+import { markReplace, navigateBackOrFallback } from "@/lib/navigation-history";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
 import {
   deleteUserRecipe,
@@ -523,7 +523,9 @@ export function RecipeDetailView() {
                         disabled={isCardReading}
                         onClick={() => {
                           if (savedRecipeId) {
-                            router.push(`/recipe/${savedRecipeId}`);
+                            const savedHref = `/recipe/${savedRecipeId}`;
+                            markReplace(savedHref);
+                            router.replace(savedHref);
                             return;
                           }
                           startCourseCardJob({
