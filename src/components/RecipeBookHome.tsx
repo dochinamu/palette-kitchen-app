@@ -448,7 +448,7 @@ export function RecipeBookHome() {
                 아직 이어 먹은 끼니가 없어요
               </p>
               <p className="mt-1.5 text-sm text-muted">
-                레시피에서 이 재료로 이어 먹기를 눌러 보세요
+                레시피에서 이 재료로 다음 끼니 차리기를 눌러 보세요
               </p>
             </div>
           ) : (
@@ -559,7 +559,7 @@ export function RecipeBookHome() {
             {visibleRecipes.length === 0 && (
               <div className="mt-10 flex flex-1 flex-col items-center justify-center pb-8 text-center">
                 <p className="text-[15px] font-medium text-foreground">
-                  저장한 레시피가 아직 없어요
+                  먹고 싶은 한 끼부터 담아 보세요
                 </p>
                 <p className="mt-1.5 text-sm text-muted">
                   + 버튼을 눌러 링크를 넣어 보세요

@@ -87,7 +87,16 @@ export function CourseStack({ tree }: CourseStackProps) {
         <p className="mt-3 truncate text-[15px] font-bold leading-snug text-foreground">
           {rootName} 코스
         </p>
-        <p className="mt-0.5 text-xs text-muted">{meals.length}끼</p>
+        <p className="mt-0.5 flex w-full min-w-0 items-baseline text-xs text-muted">
+          {rootName ? (
+            <>
+              <span className="min-w-0 truncate">{rootName}</span>
+              <span className="shrink-0">&nbsp;재료로 {meals.length}끼</span>
+            </>
+          ) : (
+            <span>{meals.length}끼</span>
+          )}
+        </p>
       </button>
 
       <div

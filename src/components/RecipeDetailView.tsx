@@ -450,7 +450,7 @@ export function RecipeDetailView() {
             {courseMenus.length > 0 ? (
               <div>
                 <h2 className="text-sm font-bold tracking-tight text-foreground">
-                  이 재료로 이어 먹을 수 있어요
+                  다음 끼니는 뭘로 차려 볼까요?
                 </h2>
                 <div className="mt-3 flex flex-col gap-3">
                   {courseMenus.slice(0, 3).map((menu) => {
@@ -606,7 +606,7 @@ export function RecipeDetailView() {
                   }
                   className="w-full rounded-xl bg-tomato-light py-3.5 text-sm font-semibold text-tomato transition-opacity active:opacity-80"
                 >
-                  이 재료로 이어 먹기
+                  이 재료로 다음 끼니 차리기
                 </button>
                 {courseMenuError && (
                   <p className="mt-2 text-center text-xs text-tomato">
