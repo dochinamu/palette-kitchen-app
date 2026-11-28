@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { AnonymousAuthProvider } from "@/components/AnonymousAuthProvider";
 import { ImportJobsProvider } from "@/components/ImportJobsProvider";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
+import { InAppBrowserBanner } from "@/components/InAppBrowserBanner";
 import { NavigationHistoryTracker } from "@/components/NavigationHistoryTracker";
 import { fredoka } from "./fonts";
 import "./globals.css";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AnonymousAuthProvider>
           <ImportJobsProvider>
             <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background">
+              <InAppBrowserBanner />
               {children}
             </div>
             <ImportRecipeFlow />

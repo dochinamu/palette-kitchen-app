@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { User } from "@supabase/supabase-js";
+import { getInAppBrowser } from "@/lib/browser-env";
 import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
 
 interface AuthContextValue {
@@ -25,6 +26,13 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(() => !getSupabaseClient());
 
   useEffect(() => {
+    if (getInAppBrowser() === "kakaotalk") {
+      window.location.replace(
+        `kakaotalk://web/openExternal?url=${encodeURIComponent(window.location.href)}`,
+      );
+      return;
+    }
+
     let active = true;
     const supabase = getSupabaseClient();
 
