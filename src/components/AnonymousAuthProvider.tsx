@@ -14,11 +14,13 @@ import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
 interface AuthContextValue {
   user: User | null;
   isReady: boolean;
+  isAnonymous: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   isReady: false,
+  isAnonymous: false,
 });
 
 export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
@@ -69,8 +71,10 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const isAnonymous = Boolean(user?.is_anonymous);
+
   return (
-    <AuthContext.Provider value={{ user, isReady }}>
+    <AuthContext.Provider value={{ user, isReady, isAnonymous }}>
       {children}
     </AuthContext.Provider>
   );

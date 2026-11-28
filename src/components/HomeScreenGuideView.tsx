@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import {
   getBrowserEnvServerSnapshot,
@@ -10,45 +11,81 @@ import {
   subscribeBrowserEnv,
 } from "@/lib/browser-env";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
-import { getSupabaseClient } from "@/lib/supabase";
+import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
+import { fetchUserRecipes } from "@/lib/recipes";
+import { linkGoogleAccount } from "@/lib/supabase";
 
 export function HomeScreenGuideView() {
   const router = useRouter();
-  const { user, isReady } = useAuth();
+  const { user, isReady, isAnonymous } = useAuth();
+  const userId = user?.id ?? null;
   const browserEnv = useSyncExternalStore(
     subscribeBrowserEnv,
     getBrowserEnvSnapshot,
     getBrowserEnvServerSnapshot,
   );
   const [isLinking, setIsLinking] = useState(false);
+  const [hasRecipes, setHasRecipes] = useState(false);
+  const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
+  const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
   const isAndroidDevice = browserEnv.isAndroid;
-  const showGoogleBox = isReady && (!user || user.is_anonymous !== false);
+  const isInAppBrowser = browserEnv.inAppBrowser !== null;
+  const showGoogleBox = isReady && (!user || isAnonymous);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) {
+        return;
+      }
+      const parsed = parseOAuthErrorFromUrl(window.location.href);
+      if (!parsed) {
+        return;
+      }
+      setAccountErrorMessage(parsed.message);
+      setIsAccountSheetOpen(true);
+      router.replace(parsed.cleanHref);
+    });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (!isReady || !userId) {
+      return;
+    }
+
+    let active = true;
+    fetchUserRecipes(userId)
+      .then((list) => {
+        if (active) {
+          setHasRecipes(list.length > 0);
+        }
+      })
+      .catch(() => {
+        // Ignore recipe count fetch failure
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isReady, userId]);
 
   async function handleLinkGoogle() {
     if (isLinking) {
       return;
     }
 
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      return;
-    }
-
     setIsLinking(true);
+    setAccountErrorMessage("");
     try {
-      const { error } = await supabase.auth.linkIdentity({
-        provider: "google",
-        options: {
-          redirectTo: window.location.href,
-        },
-      });
-      if (error) {
-        console.error("Failed to link Google identity:", error);
-        setIsLinking(false);
-      }
+      await linkGoogleAccount(window.location.href);
     } catch (error) {
       console.error("Failed to link Google identity:", error);
+      setAccountErrorMessage("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.");
+      setIsAccountSheetOpen(true);
       setIsLinking(false);
     }
   }
@@ -153,17 +190,31 @@ export function HomeScreenGuideView() {
             <p className="text-xs leading-relaxed text-foreground">
               사파리에서 이미 담은 레시피는 아이콘에서 보이지 않아요. 구글 계정을 먼저 연결해 두면 아이콘에서 같은 계정으로 들어와 그대로 볼 수 있어요.
             </p>
-            <button
-              type="button"
-              disabled={isLinking}
-              onClick={() => void handleLinkGoogle()}
-              className="mt-3.5 w-full rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              구글 계정 연결하기
-            </button>
+            {isInAppBrowser ? (
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                사파리나 크롬에서 열어야 구글 계정을 연결할 수 있어요.
+              </p>
+            ) : (
+              <button
+                type="button"
+                disabled={isLinking}
+                onClick={() => void handleLinkGoogle()}
+                className="mt-3.5 w-full rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                구글 계정 연결하기
+              </button>
+            )}
           </div>
         )}
       </main>
+
+      <AccountSheet
+        isOpen={isAccountSheetOpen}
+        onClose={() => setIsAccountSheetOpen(false)}
+        hasRecipes={hasRecipes}
+        errorMessage={accountErrorMessage}
+        onErrorMessageChange={setAccountErrorMessage}
+      />
     </div>
   );
 }

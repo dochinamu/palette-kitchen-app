@@ -64,6 +64,52 @@ export async function ensureAnonymousSession(): Promise<User | null> {
   return anonymousSignInPromise;
 }
 
+export async function linkGoogleAccount(redirectTo: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured");
+  }
+
+  const { error } = await supabase.auth.linkIdentity({
+    provider: "google",
+    options: { redirectTo },
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
+export async function signInWithGoogleAccount(redirectTo: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured");
+  }
+
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo },
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
+export async function signOutToAnonymousSession(): Promise<User | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return null;
+  }
+
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    throw error;
+  }
+
+  return ensureAnonymousSession();
+}
+
 export async function getSupabaseAccessToken(): Promise<string | null> {
   const supabase = getSupabaseClient();
   if (!supabase) {

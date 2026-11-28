@@ -39,6 +39,10 @@ npm install
    - `supabase/migrations/004_add_imports_table.sql`
    - `supabase/migrations/005_add_source_url_and_sources.sql`
    - `supabase/migrations/006_add_course_columns.sql`
+3. 구글 계정 연결을 쓰려면 아래 설정도 켜요.
+   - Authentication > Sign In / Providers 에서 Google 공급자를 켜고 Google Cloud OAuth 클라이언트 정보를 입력해요.
+   - Authentication > Sign In / Providers(또는 Settings) 에서 Allow manual linking 을 켜요.
+   - Authentication > URL Configuration > Redirect URLs 에 로컬 주소(`http://localhost:3000/**`)와 배포 주소를 추가해요.
 
 ### 4. 환경 변수
 `.env.example` 을 복사해 `.env.local` 을 만들고 값을 채워요.

@@ -9,7 +9,9 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
+import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { CourseStack } from "@/components/CourseStack";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
@@ -23,6 +25,7 @@ import {
 } from "@/lib/browser-env";
 import { buildCourseTrees } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
+import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Folder, Recipe } from "@/types/recipe";
 
@@ -142,7 +145,9 @@ function normalizeSearchText(text: string): string {
 }
 
 export function RecipeBookHome() {
+  const router = useRouter();
   const { user, isReady } = useAuth();
+  const userId = user?.id ?? null;
   const { openImportSheet, recipesRevision, foldersRevision } = useImportJobs();
   const activeTab = useSyncExternalStore(
     subscribeHomeTab,
@@ -179,34 +184,55 @@ export function RecipeBookHome() {
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+  const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
+  const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
   useEffect(() => {
-    if (!isReady || !user) {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) {
+        return;
+      }
+      const parsed = parseOAuthErrorFromUrl(window.location.href);
+      if (!parsed) {
+        return;
+      }
+      setAccountErrorMessage(parsed.message);
+      setIsAccountSheetOpen(true);
+      router.replace(parsed.cleanHref);
+    });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (!isReady || !userId) {
       return;
     }
 
     let active = true;
-    Promise.all([fetchUserRecipes(user.id), fetchUserFolderRows(user.id)])
+    Promise.all([fetchUserRecipes(userId), fetchUserFolderRows(userId)])
       .then(([recipeList, folderList]) => {
         if (active) {
           setRecipes(recipeList);
           setFolders(folderList);
-          setLoadedUserId(user.id);
+          setLoadedUserId(userId);
         }
       })
       .catch((error) => {
         console.error("Failed to fetch home data:", error);
         if (active) {
-          setLoadedUserId(user.id);
+          setLoadedUserId(userId);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [isReady, user, recipesRevision, foldersRevision]);
+  }, [isReady, userId, recipesRevision, foldersRevision]);
 
-  const isLoading = !isReady || (Boolean(user) && loadedUserId !== user?.id);
+  const isLoading = !isReady || (Boolean(userId) && loadedUserId !== userId);
   const visibleRecipes = useMemo(
     () => (user ? recipes : []),
     [user, recipes],
@@ -325,11 +351,44 @@ export function RecipeBookHome() {
   return (
     <div className="relative flex flex-1 flex-col bg-background">
       <header className="px-5 pt-7 pb-4">
-        <h1
-          className={`${fredoka.className} text-[30px] leading-tight font-semibold tracking-tight text-[#D9483D]`}
-        >
-          Palette Kitchen
-        </h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1
+            className={`${fredoka.className} text-[30px] leading-tight font-semibold tracking-tight text-[#D9483D]`}
+          >
+            Palette Kitchen
+          </h1>
+          <button
+            type="button"
+            onClick={() => {
+              setAccountErrorMessage("");
+              setIsAccountSheetOpen(true);
+            }}
+            aria-label="계정"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-background text-foreground"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-5 w-5"
+              aria-hidden="true"
+            >
+              <circle
+                cx="12"
+                cy="8.5"
+                r="3.5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              />
+              <path
+                d="M5.5 19C6.8 15.9 9.2 14.5 12 14.5C14.8 14.5 17.2 15.9 18.5 19"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
 
         {showHomeGuideBanner && (
           <div className="mt-3 flex items-center rounded-xl bg-placeholder pr-1.5">
@@ -674,6 +733,14 @@ export function RecipeBookHome() {
           onClick={() => openImportSheet({ defaultFolderId: null })}
         />
       )}
+
+      <AccountSheet
+        isOpen={isAccountSheetOpen}
+        onClose={() => setIsAccountSheetOpen(false)}
+        hasRecipes={visibleRecipes.length > 0}
+        errorMessage={accountErrorMessage}
+        onErrorMessageChange={setAccountErrorMessage}
+      />
 
       {isNewFolderOpen && (
         <div
