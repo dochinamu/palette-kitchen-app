@@ -15,6 +15,12 @@ export interface CourseTreeData {
   recipeIds: Set<string>;
 }
 
+export interface CourseMealItem {
+  mealNumber: number;
+  recipe: Recipe;
+  sharedIngredients: string[];
+}
+
 function normalizeIngredientKey(name: string): string {
   return name.replace(/\s+/g, "").toLowerCase();
 }
@@ -233,4 +239,39 @@ export function findCourseTreeForRecipe(
 ): CourseTreeData | null {
   const trees = buildCourseTrees(recipes);
   return trees.find((tree) => tree.recipeIds.has(recipeId)) ?? null;
+}
+
+export function flattenCourseTree(tree: CourseTreeData): CourseMealItem[] {
+  const descendants: CourseTreeNode[] = [];
+
+  function collect(node: CourseTreeNode) {
+    for (const child of node.children) {
+      descendants.push(child);
+      collect(child);
+    }
+  }
+
+  collect(tree.root);
+
+  descendants.sort((a, b) => {
+    const diff =
+      parseTimestamp(a.recipe.created_at) - parseTimestamp(b.recipe.created_at);
+    if (diff !== 0) {
+      return diff;
+    }
+    return a.recipe.id.localeCompare(b.recipe.id);
+  });
+
+  return [
+    {
+      mealNumber: 1,
+      recipe: tree.root.recipe,
+      sharedIngredients: [],
+    },
+    ...descendants.map((node, index) => ({
+      mealNumber: index + 2,
+      recipe: node.recipe,
+      sharedIngredients: node.sharedIngredients,
+    })),
+  ];
 }
