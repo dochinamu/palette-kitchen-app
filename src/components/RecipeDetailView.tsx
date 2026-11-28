@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
+import { CourseTree } from "@/components/CourseTree";
 import {
   getCourseCardJobKey,
   useImportJobs,
 } from "@/components/ImportJobsProvider";
+import { findCourseTreeForRecipe } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
@@ -115,6 +117,33 @@ export function RecipeDetailView() {
 
   const isLoading =
     !isReady || (currentKey !== null && loadedKey !== currentKey);
+
+  const activeCourseMenuJob = recipe ? (courseMenuJobs[recipe.id] ?? null) : null;
+  const courseMenus = useMemo(() => {
+    if (!recipe) {
+      return [];
+    }
+    if (recipe.course_suggestions && recipe.course_suggestions.length > 0) {
+      return recipe.course_suggestions;
+    }
+    return activeCourseMenuJob?.menus ?? [];
+  }, [recipe, activeCourseMenuJob]);
+
+  const courseTree = useMemo(() => {
+    if (!recipe) {
+      return null;
+    }
+    const mergedRecipes = userRecipes.map((item) =>
+      item.id === recipe.id
+        ? {
+            ...recipe,
+            course_suggestions:
+              courseMenus.length > 0 ? courseMenus : recipe.course_suggestions,
+          }
+        : item,
+    );
+    return findCourseTreeForRecipe(mergedRecipes, recipe.id);
+  }, [userRecipes, recipe, courseMenus]);
 
   function handleBack() {
     const fallbackUrl = recipe?.folder_id ? `/folder/${recipe.folder_id}` : "/";
@@ -283,14 +312,6 @@ export function RecipeDetailView() {
     ? (folders.find((item) => item.id === recipe.folder_id) ?? null)
     : null;
   const folderChipLabel = currentFolder?.name ?? "폴더 없음";
-  const courseFromRecipe = recipe.course_from
-    ? (userRecipes.find((item) => item.id === recipe.course_from) ?? null)
-    : null;
-  const activeCourseMenuJob = courseMenuJobs[recipe.id] ?? null;
-  const courseMenus =
-    recipe.course_suggestions && recipe.course_suggestions.length > 0
-      ? recipe.course_suggestions
-      : (activeCourseMenuJob?.menus ?? []);
   const isCourseMenuLoading = activeCourseMenuJob?.status === "loading";
   const courseMenuError =
     activeCourseMenuJob?.status === "error"
@@ -366,15 +387,6 @@ export function RecipeDetailView() {
           {recipe.name}
         </h1>
 
-        {courseFromRecipe?.name && (
-          <Link
-            href={`/recipe/${courseFromRecipe.id}`}
-            className="mt-1.5 inline-block self-start text-xs text-muted underline underline-offset-4"
-          >
-            {courseFromRecipe.name}에서 이어진 한 끼
-          </Link>
-        )}
-
         <div className="mt-3 flex items-center justify-between gap-3">
           <button
             type="button"
@@ -396,6 +408,17 @@ export function RecipeDetailView() {
             </a>
           )}
         </div>
+
+        {courseTree && (
+          <section className="mt-6">
+            <h2 className="text-sm font-bold tracking-tight text-foreground">
+              이어 먹는 끼니
+            </h2>
+            <div className="mt-3">
+              <CourseTree tree={courseTree} currentRecipeId={recipe.id} />
+            </div>
+          </section>
+        )}
 
         <section className="mt-8">
           <h2 className="text-base font-bold tracking-tight text-foreground">
