@@ -136,7 +136,7 @@ export function MyCoursesView({
 
   return (
     <div className="flex flex-1 flex-col bg-band">
-      <header className="px-4 pt-2 pb-3">
+      <header className="px-4 pt-2">
         {isHome ? (
           <div className="flex h-14 items-center justify-between">
             <span
@@ -194,13 +194,20 @@ export function MyCoursesView({
             </svg>
           </button>
         )}
-        <h1 className="mt-2 px-1 text-[24px] font-bold tracking-[-0.02em] text-foreground">
-          내 코스
-        </h1>
       </header>
 
+      {/* 색인 탭: 흰 탭이 아래 흰 시트와 이어진다. 탭 오른쪽 아래는 안으로 굽은 모서리. */}
+      <div className="mt-3 flex items-end">
+        <h1 className="rounded-t-[24px] bg-background px-6 pt-4 pb-2 text-[20px] font-bold tracking-[-0.02em] text-foreground">
+          전체
+        </h1>
+        <div className="relative h-6 w-6 bg-background" aria-hidden="true">
+          <div className="absolute inset-0 rounded-bl-[24px] bg-band" />
+        </div>
+      </div>
+
       <main
-        className={`flex flex-1 flex-col rounded-t-[28px] bg-background px-5 pt-6 ${
+        className={`flex flex-1 flex-col rounded-tr-[28px] bg-background px-5 pt-4 ${
           isHome ? "pb-[calc(100px+env(safe-area-inset-bottom,0px))]" : "pb-12"
         }`}
       >
