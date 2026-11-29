@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { TonightFunnel } from "@/components/TonightFunnel";
+import { HomeGate } from "@/components/HomeGate";
 
 export default function Home() {
   return (
-    <Suspense fallback={<div className="flex flex-1 flex-col bg-background" />}>
-      <TonightFunnel />
+    <Suspense fallback={<div className="flex flex-1 flex-col bg-band" />}>
+      <HomeGate />
     </Suspense>
   );
 }

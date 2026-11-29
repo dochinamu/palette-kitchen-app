@@ -424,7 +424,7 @@ export function RecipeDetailView() {
           </Link>
           )}
           <Link
-            href="/courses"
+            href="/"
             className="rounded-full px-3 py-1.5 text-[15px] font-semibold text-foreground active:bg-surface"
           >
             내 코스
@@ -434,7 +434,7 @@ export function RecipeDetailView() {
 
       {justSavedRecipeId === recipe.id && (
         <Link
-          href="/courses"
+          href="/"
           className="flex items-center justify-between gap-3 bg-point-light px-5 py-3 text-sm font-semibold text-foreground"
         >
           <span>이 레시피를 내 코스에 담았어요</span>

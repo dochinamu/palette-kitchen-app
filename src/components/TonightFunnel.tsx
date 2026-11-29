@@ -19,6 +19,8 @@ import {
 } from "@/lib/browser-env";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
+import { navigateBackOrFallback } from "@/lib/navigation-history";
+import { openRecipe } from "@/lib/open-recipe";
 import { getSupabaseAccessToken } from "@/lib/supabase";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import type { CourseVideo, Recipe } from "@/types/recipe";
@@ -63,7 +65,7 @@ function getHomeGuideDismissedServerSnapshot(): boolean {
   return true;
 }
 
-export function TonightFunnel() {
+export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
   const router = useRouter();
   const { user, isReady } = useAuth();
   const userId = user?.id ?? null;
@@ -82,6 +84,7 @@ export function TonightFunnel() {
     getHomeGuideDismissedServerSnapshot,
   );
   const showHomeGuideBanner =
+    !showBack &&
     (browserEnv.isIOS || browserEnv.isAndroid) &&
     browserEnv.inAppBrowser === null &&
     !browserEnv.isStandalone &&
@@ -189,7 +192,7 @@ export function TonightFunnel() {
     if (looksLikeLink(text)) {
       const saved = findSavedRecipe(extractYouTubeVideoId(text), text);
       if (saved) {
-        router.push(`/recipe/${saved.id}`);
+        openRecipe(router, saved.id);
         return;
       }
       startImportInputJob(text, null);
@@ -207,7 +210,7 @@ export function TonightFunnel() {
       }
       const saved = findSavedRecipe(video.video_id, video.url);
       if (saved) {
-        router.push(`/recipe/${saved.id}`);
+        openRecipe(router, saved.id);
         return;
       }
       startImportInputJob(video.url, null, {
@@ -249,19 +252,38 @@ export function TonightFunnel() {
   return (
     <div className="relative flex flex-1 flex-col bg-band">
       <header className="flex h-16 shrink-0 items-center justify-between px-4 pt-2">
-        <span
-          className={`${fredoka.className} pl-1 text-[22px] leading-none font-semibold tracking-tight text-point`}
-        >
-          Palette Kitchen
-        </span>
-
-        <div className="flex items-center gap-1">
-          <Link
-            href="/courses"
-            className="rounded-full px-3 py-2 text-[15px] font-semibold text-foreground active:bg-surface"
+        {showBack ? (
+          <button
+            type="button"
+            onClick={() => navigateBackOrFallback(router, "/")}
+            aria-label="뒤로 가기"
+            className="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-foreground"
           >
-            내 코스
-          </Link>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-6 w-6"
+              aria-hidden="true"
+            >
+              <path
+                d="M15 5L8 12L15 19"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        ) : (
+          <span
+            className={`${fredoka.className} pl-1 text-[22px] leading-none font-semibold tracking-tight text-point`}
+          >
+            Palette Kitchen
+          </span>
+        )}
+
+        {!showBack && (
           <button
             type="button"
             onClick={() => {
@@ -287,7 +309,7 @@ export function TonightFunnel() {
               />
             </svg>
           </button>
-        </div>
+        )}
       </header>
 
       <form

@@ -3,16 +3,50 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { fredoka } from "@/app/fonts";
+import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
+import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import { buildCourseTrees, flattenCourseTree } from "@/lib/course-tree";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
+import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Recipe } from "@/types/recipe";
 
-export function MyCoursesView() {
+export function MyCoursesView({
+  variant = "page",
+}: {
+  /** home: 담은 레시피가 있는 사람의 첫 화면. page: 다른 화면에서 들어온 내 코스. */
+  variant?: "home" | "page";
+}) {
   const router = useRouter();
+  const isHome = variant === "home";
+  const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
+  const [accountErrorMessage, setAccountErrorMessage] = useState("");
+
+  useEffect(() => {
+    if (!isHome) {
+      return;
+    }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) {
+        return;
+      }
+      const parsed = parseOAuthErrorFromUrl(window.location.href);
+      if (!parsed) {
+        return;
+      }
+      setAccountErrorMessage(parsed.message);
+      setIsAccountSheetOpen(true);
+      router.replace(parsed.cleanHref);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isHome, router]);
   const { user, isReady } = useAuth();
   const userId = user?.id ?? null;
   const { recipesRevision } = useImportJobs();
@@ -81,34 +115,73 @@ export function MyCoursesView() {
   return (
     <div className="flex flex-1 flex-col bg-band">
       <header className="px-4 pt-2 pb-3">
-        <button
-          type="button"
-          onClick={() => navigateBackOrFallback(router, "/")}
-          aria-label="뒤로 가기"
-          className="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-foreground"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-6 w-6"
-            aria-hidden="true"
+        {isHome ? (
+          <div className="flex h-14 items-center justify-between">
+            <span
+              className={`${fredoka.className} pl-1 text-[22px] leading-none font-semibold tracking-tight text-point`}
+            >
+              Palette Kitchen
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setAccountErrorMessage("");
+                setIsAccountSheetOpen(true);
+              }}
+              aria-label="계정"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-foreground active:bg-surface"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-[22px] w-[22px]"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="8.5" r="3.5" stroke="currentColor" strokeWidth="1.8" />
+                <path
+                  d="M5.5 19C6.8 15.9 9.2 14.5 12 14.5C14.8 14.5 17.2 15.9 18.5 19"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigateBackOrFallback(router, "/")}
+            aria-label="뒤로 가기"
+            className="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-foreground"
           >
-            <path
-              d="M15 5L8 12L15 19"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-6 w-6"
+              aria-hidden="true"
+            >
+              <path
+                d="M15 5L8 12L15 19"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        )}
         <h1 className="mt-2 px-1 text-[24px] font-bold tracking-[-0.02em] text-foreground">
           내 코스
         </h1>
       </header>
 
-      <main className="flex flex-1 flex-col rounded-t-[28px] bg-background px-5 pt-6 pb-12">
+      <main
+        className={`flex flex-1 flex-col rounded-t-[28px] bg-background px-5 pt-6 ${
+          isHome ? "pb-[calc(100px+env(safe-area-inset-bottom,0px))]" : "pb-12"
+        }`}
+      >
 
         {isLoading ? (
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-6">
@@ -151,6 +224,17 @@ export function MyCoursesView() {
           </ul>
         )}
       </main>
+
+      {isHome && <FloatingAddButton onClick={() => router.push("/new")} />}
+
+      {isHome && (
+        <AccountSheet
+          isOpen={isAccountSheetOpen}
+          onClose={() => setIsAccountSheetOpen(false)}
+          errorMessage={accountErrorMessage}
+          onErrorMessageChange={setAccountErrorMessage}
+        />
+      )}
     </div>
   );
 }

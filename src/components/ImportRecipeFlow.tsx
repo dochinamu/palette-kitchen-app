@@ -14,6 +14,7 @@ import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import { fetchUserFolderRows } from "@/lib/folders";
+import { openRecipe } from "@/lib/open-recipe";
 import {
   copyExternalPhotoToStorage,
   deleteRecipePhotoByUrl,
@@ -353,7 +354,7 @@ export function ImportRecipeFlow() {
   function openFirstSavedRecipe(saved: Recipe[]) {
     const first = saved[0];
     if (first) {
-      router.push(`/recipe/${first.id}?saved=1`);
+      openRecipe(router, first.id, { saved: true });
     }
   }
 

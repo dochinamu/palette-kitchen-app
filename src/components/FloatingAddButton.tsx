@@ -17,8 +17,8 @@ export function FloatingAddButton({ onClick }: FloatingAddButtonProps) {
         <button
           type="button"
           onClick={onClick}
-          aria-label="레시피 가져오기"
-          className="pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full bg-point text-white shadow-[0_6px_18px_rgba(217,72,61,0.32)] transition-transform active:scale-95"
+          aria-label="새 레시피 담기"
+          className="pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full bg-point text-white shadow-[0_6px_18px_rgba(78,141,223,0.35)] transition-transform active:scale-95"
         >
           <svg
             viewBox="0 0 24 24"
