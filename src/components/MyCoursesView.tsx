@@ -4,9 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
-import { CourseSequence } from "@/components/CourseSequence";
+import { FolderCover } from "@/components/FolderCover";
 import { useImportJobs } from "@/components/ImportJobsProvider";
-import { RecipeCover } from "@/components/RecipeCover";
 import { buildCourseTrees, flattenCourseTree } from "@/lib/course-tree";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { fetchUserRecipes } from "@/lib/recipes";
@@ -49,14 +48,34 @@ export function MyCoursesView() {
     () => buildCourseTrees(visibleRecipes),
     [visibleRecipes],
   );
-  const otherRecipes = useMemo(() => {
+  // 첫 끼마다 카드 하나. 이어 먹은 끼니가 있으면 같은 카드 안에 사진으로 모인다.
+  const courseCards = useMemo(() => {
     const inCourse = new Set<string>();
+    const cards: { id: string; title: string; meals: Recipe[]; at: number }[] = [];
     for (const tree of courseTrees) {
       for (const id of tree.recipeIds) {
         inCourse.add(id);
       }
+      cards.push({
+        id: tree.root.recipe.id,
+        title: tree.root.recipe.name ?? "",
+        meals: flattenCourseTree(tree).map((meal) => meal.recipe),
+        at: tree.latestActivityAt,
+      });
     }
-    return visibleRecipes.filter((recipe) => !inCourse.has(recipe.id));
+    for (const recipe of visibleRecipes) {
+      if (inCourse.has(recipe.id)) {
+        continue;
+      }
+      const at = Date.parse(recipe.created_at ?? "");
+      cards.push({
+        id: recipe.id,
+        title: recipe.name ?? "",
+        meals: [recipe],
+        at: Number.isFinite(at) ? at : 0,
+      });
+    }
+    return cards.sort((a, b) => b.at - a.at);
   }, [visibleRecipes, courseTrees]);
 
   return (
@@ -92,9 +111,12 @@ export function MyCoursesView() {
       <main className="flex flex-1 flex-col rounded-t-[28px] bg-background px-5 pt-6 pb-12">
 
         {isLoading ? (
-          <div className="flex flex-col gap-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="h-16 w-full animate-pulse rounded-xl bg-surface" />
+          <div className="grid grid-cols-2 gap-x-3.5 gap-y-6">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index}>
+                <div className="aspect-square w-full animate-pulse rounded-2xl bg-surface" />
+                <div className="mt-2.5 h-4 w-2/3 animate-pulse rounded bg-surface" />
+              </div>
             ))}
           </div>
         ) : visibleRecipes.length === 0 ? (
@@ -110,71 +132,23 @@ export function MyCoursesView() {
             </Link>
           </div>
         ) : (
-          <>
-            {courseTrees.length > 0 && (
-              <div className="flex flex-col gap-7">
-                {courseTrees.map((tree) => (
-                  <section key={tree.root.recipe.id} className="min-w-0">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h2 className="min-w-0 truncate text-[15px] font-bold tracking-tight text-foreground">
-                        {tree.root.recipe.name} 코스
-                      </h2>
-                      <span className="shrink-0 text-[13px] text-muted">
-                        {flattenCourseTree(tree).length}끼
-                      </span>
-                    </div>
-                    <div className="mt-3">
-                      <CourseSequence tree={tree} />
-                    </div>
-                  </section>
-                ))}
-              </div>
-            )}
-
-            {otherRecipes.length > 0 && (
-              <section className={courseTrees.length > 0 ? "mt-10" : ""}>
-                <h2 className="text-[15px] font-bold tracking-tight text-foreground">
-                  담은 레시피
-                </h2>
-                <ul className="mt-3 divide-y divide-line">
-                  {otherRecipes.map((recipe) => (
-                    <li key={recipe.id}>
-                      <Link
-                        href={`/recipe/${recipe.id}`}
-                        className="flex items-center gap-3 py-3"
-                      >
-                        <div className="w-16 shrink-0">
-                          <RecipeCover
-                            recipe={recipe}
-                            aspectClassName="aspect-[4/3]"
-                            roundedClassName="rounded-lg"
-                          />
-                        </div>
-                        <p className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">
-                          {recipe.name}
-                        </p>
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-4 w-4 shrink-0 text-hint"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M9 6L15 12L9 18"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
+          <ul className="grid grid-cols-2 gap-x-3.5 gap-y-6">
+            {courseCards.map((card) => (
+              <li key={card.id} className="min-w-0">
+                <Link href={`/recipe/${card.id}`} className="group flex min-w-0 flex-col">
+                  <FolderCover recipes={card.meals} />
+                  <p className="mt-2.5 line-clamp-2 text-[15px] leading-snug font-bold text-foreground">
+                    {card.title}
+                  </p>
+                  {card.meals.length > 1 && (
+                    <p className="mt-0.5 text-[13px] text-muted">
+                      {card.meals.length}끼 코스
+                    </p>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
       </main>
     </div>
