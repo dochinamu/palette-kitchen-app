@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { readAuthDebug } from "@/lib/auth-debug";
 import { withErrorDetail } from "@/lib/oauth-error";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import {
@@ -142,6 +143,13 @@ export function AccountSheet({
             )}
           </div>
         )}
+
+        {typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).has("debug") && (
+            <pre className="mt-4 max-h-48 overflow-auto rounded-lg bg-placeholder p-2 text-[10px] leading-snug whitespace-pre-wrap text-foreground">
+              {`now user=${user?.id?.slice(0, 8) ?? "none"} anon=${String(user?.is_anonymous)}\n${readAuthDebug().join("\n")}`}
+            </pre>
+          )}
 
         <div className="mt-6 text-center">
           <Link

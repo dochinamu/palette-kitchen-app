@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getInAppBrowser } from "@/lib/browser-env";
+import { describeUrlForDebug, pushAuthDebug } from "@/lib/auth-debug";
 import { getIdentityAlreadyExistsCleanHref } from "@/lib/oauth-error";
 import {
   ensureAnonymousSession,
@@ -47,9 +48,16 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    pushAuthDebug(`load ${describeUrlForDebug(window.location.href)}`);
+    void supabase.auth.initialize().then(({ error }) => {
+      pushAuthDebug(`initialize ${error ? `error: ${error.message}` : "ok"}`);
+    });
+
     const switchHref = getIdentityAlreadyExistsCleanHref(window.location.href);
     if (switchHref) {
+      pushAuthDebug(`switch to signIn redirectTo=${switchHref}`);
       signInWithGoogleAccount(switchHref).catch((error) => {
+        pushAuthDebug(`signIn error: ${error instanceof Error ? error.message : String(error)}`);
         console.error("Failed to sign in with existing Google account:", error);
         window.history.replaceState(null, "", switchHref);
       });
@@ -57,7 +65,10 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      pushAuthDebug(
+        `event ${event} user=${session?.user?.id?.slice(0, 8) ?? "none"} anon=${String(session?.user?.is_anonymous)}`,
+      );
       if (active) {
         setUser(session?.user ?? null);
       }

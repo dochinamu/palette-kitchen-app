@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { pushAuthDebug } from "@/lib/auth-debug";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -70,6 +71,7 @@ export async function linkGoogleAccount(redirectTo: string): Promise<void> {
     throw new Error("Supabase is not configured");
   }
 
+  pushAuthDebug(`link start redirectTo=${redirectTo}`);
   const { error } = await supabase.auth.linkIdentity({
     provider: "google",
     options: { redirectTo },
@@ -86,6 +88,7 @@ export async function signInWithGoogleAccount(redirectTo: string): Promise<void>
     throw new Error("Supabase is not configured");
   }
 
+  pushAuthDebug(`signIn start redirectTo=${redirectTo}`);
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo },
