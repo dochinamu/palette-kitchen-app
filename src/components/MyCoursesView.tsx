@@ -208,7 +208,10 @@ export function MyCoursesView({
           <ul className="grid grid-cols-2 gap-x-3.5 gap-y-6">
             {courseCards.map((card) => (
               <li key={card.id} className="min-w-0">
-                <Link href={`/recipe/${card.id}`} className="group flex min-w-0 flex-col">
+                <Link
+                  href={card.meals.length > 1 ? `/course/${card.id}` : `/recipe/${card.id}`}
+                  className="group flex min-w-0 flex-col"
+                >
                   <FolderCover recipes={card.meals} />
                   <p className="mt-2.5 line-clamp-2 text-[15px] leading-snug font-bold text-foreground">
                     {card.title}

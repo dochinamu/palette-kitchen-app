@@ -6,12 +6,11 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
-import { CourseSequence } from "@/components/CourseSequence";
 import {
   getCourseCardJobKey,
   useImportJobs,
 } from "@/components/ImportJobsProvider";
-import { findCourseTreeForRecipe } from "@/lib/course-tree";
+import { findCourseTreeForRecipe, flattenCourseTree } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { markReplace, navigateBackOrFallback } from "@/lib/navigation-history";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
@@ -215,6 +214,16 @@ export function RecipeDetailView() {
     );
     return findCourseTreeForRecipe(mergedRecipes, recipe.id);
   }, [userRecipes, recipe, courseMenus]);
+
+  const courseMeal = useMemo(() => {
+    if (!courseTree || !recipe) {
+      return null;
+    }
+    return (
+      flattenCourseTree(courseTree).find((meal) => meal.recipe.id === recipe.id) ??
+      null
+    );
+  }, [courseTree, recipe]);
 
   function handleBack() {
     navigateBackOrFallback(router, "/");
@@ -538,9 +547,133 @@ export function RecipeDetailView() {
           )}
         </div>
 
+        {courseTree && courseMeal && (
+          <Link
+            href={`/course/${courseTree.root.recipe.id}`}
+            className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm text-foreground active:bg-surface"
+          >
+            <span className="min-w-0 truncate">
+              <span className="font-semibold">{courseTree.root.recipe.name} 코스</span>
+              <span className="text-muted"> {courseMeal.mealNumber}끼째</span>
+            </span>
+            <span className="shrink-0 text-muted">코스 보기</span>
+          </Link>
+        )}
+
         {recipe.ingredients.length > 0 && (
           <section className="mt-6">
             {courseMenus.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("next-meals")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                className="flex w-full items-center justify-between rounded-xl bg-surface px-4 py-3 text-left text-sm font-semibold text-foreground active:bg-surface-pressed"
+              >
+                <span>이 재료로 이어 먹을 다음 끼니 보기</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-4 w-4 shrink-0 text-hint"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M6 9L12 15L18 9"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            ) : isCourseMenuLoading ? (
+              <div className="rounded-xl bg-point-light px-4 py-4 text-center">
+                <p className="text-sm font-semibold text-point">
+                  다음 끼니 메뉴를 찾고 있어요
+                </p>
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-placeholder">
+                  <div
+                    className="h-full rounded-full bg-point transition-[width] duration-150 ease-out"
+                    style={{
+                      width: `${Math.round(activeCourseMenuJob?.progress ?? 0)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    startCourseMenuJob({
+                      recipeId: recipe.id,
+                      name: recipe.name ?? "",
+                      ingredients: recipe.ingredients,
+                    })
+                  }
+                  className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-point transition-opacity active:opacity-80"
+                >
+                  이 재료로 다음 끼니 차리기
+                </button>
+                {courseMenuError && (
+                  <p className="mt-2 text-center text-xs text-point">
+                    {courseMenuError}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        <section className="mt-8">
+          <h2 className="text-base font-bold tracking-tight text-foreground">
+            재료
+          </h2>
+
+          <ul className="mt-3 divide-y divide-line border-t border-line">
+            {recipe.ingredients.map((ingredient, index) => (
+              <li
+                key={`${ingredient.name}-${index}`}
+                className="flex items-center justify-between gap-3 py-3.5"
+              >
+                <span className="min-w-0 flex-1 break-words text-[15px] leading-snug text-foreground">
+                  {ingredient.name}
+                </span>
+
+                {ingredient.amount ? (
+                  <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
+                    {ingredient.amount}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mt-9">
+          <h2 className="text-base font-bold tracking-tight text-foreground">
+            만드는 법
+          </h2>
+
+          <ol className="mt-3.5 flex flex-col gap-4">
+            {recipe.steps.map((stepText, index) => (
+              <li key={index} className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
+                  {index + 1}
+                </span>
+                <p className="min-w-0 flex-1 break-words text-[15px] leading-relaxed text-foreground">
+                  {stepText}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {courseMenus.length > 0 && (
+          <section id="next-meals" className="mt-12 scroll-mt-16 border-t border-line pt-8">
               <div>
                 <h2 className="text-sm font-bold tracking-tight text-foreground">
                   다음 끼니는 뭘로 차려 볼까요?
@@ -672,99 +805,8 @@ export function RecipeDetailView() {
                   })}
                 </div>
               </div>
-            ) : isCourseMenuLoading ? (
-              <div className="rounded-xl bg-point-light px-4 py-4 text-center">
-                <p className="text-sm font-semibold text-point">
-                  다음 끼니 메뉴를 찾고 있어요
-                </p>
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-placeholder">
-                  <div
-                    className="h-full rounded-full bg-point transition-[width] duration-150 ease-out"
-                    style={{
-                      width: `${Math.round(activeCourseMenuJob?.progress ?? 0)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    startCourseMenuJob({
-                      recipeId: recipe.id,
-                      name: recipe.name ?? "",
-                      ingredients: recipe.ingredients,
-                    })
-                  }
-                  className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-point transition-opacity active:opacity-80"
-                >
-                  이 재료로 다음 끼니 차리기
-                </button>
-                {courseMenuError && (
-                  <p className="mt-2 text-center text-xs text-point">
-                    {courseMenuError}
-                  </p>
-                )}
-              </div>
-            )}
           </section>
         )}
-
-        {courseTree && (
-          <section className="mt-6">
-            <h2 className="text-sm font-bold tracking-tight text-foreground">
-              같은 재료로 차린 끼니
-            </h2>
-            <div className="mt-3">
-              <CourseSequence tree={courseTree} currentRecipeId={recipe.id} />
-            </div>
-          </section>
-        )}
-
-        <section className="mt-8">
-          <h2 className="text-base font-bold tracking-tight text-foreground">
-            재료
-          </h2>
-
-          <ul className="mt-3 divide-y divide-line border-t border-line">
-            {recipe.ingredients.map((ingredient, index) => (
-              <li
-                key={`${ingredient.name}-${index}`}
-                className="flex items-center justify-between gap-3 py-3.5"
-              >
-                <span className="min-w-0 flex-1 break-words text-[15px] leading-snug text-foreground">
-                  {ingredient.name}
-                </span>
-
-                {ingredient.amount ? (
-                  <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
-                    {ingredient.amount}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="mt-9">
-          <h2 className="text-base font-bold tracking-tight text-foreground">
-            만드는 법
-          </h2>
-
-          <ol className="mt-3.5 flex flex-col gap-4">
-            {recipe.steps.map((stepText, index) => (
-              <li key={index} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
-                  {index + 1}
-                </span>
-                <p className="min-w-0 flex-1 break-words text-[15px] leading-relaxed text-foreground">
-                  {stepText}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
 
         <div className="mt-12 flex justify-center border-t border-line pt-6">
           <button
