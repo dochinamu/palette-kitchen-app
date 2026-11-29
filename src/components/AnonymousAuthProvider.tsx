@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getInAppBrowser } from "@/lib/browser-env";
+import { claimMergeTicket, prepareMergeTicket } from "@/lib/account-merge";
 import { describeUrlForDebug, pushAuthDebug } from "@/lib/auth-debug";
 import { getIdentityAlreadyExistsCleanHref } from "@/lib/oauth-error";
 import {
@@ -56,7 +57,9 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
     const switchHref = getIdentityAlreadyExistsCleanHref(window.location.href);
     if (switchHref) {
       pushAuthDebug(`switch to signIn redirectTo=${switchHref}`);
-      signInWithGoogleAccount(switchHref).catch((error) => {
+      prepareMergeTicket(supabase)
+        .then(() => signInWithGoogleAccount(switchHref))
+        .catch((error) => {
         pushAuthDebug(`signIn error: ${error instanceof Error ? error.message : String(error)}`);
         console.error("Failed to sign in with existing Google account:", error);
         window.history.replaceState(null, "", switchHref);
@@ -75,9 +78,15 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
     });
 
     ensureAnonymousSession()
-      .then((anonymousUser) => {
+      .then(async (anonymousUser) => {
         if (active) {
           setUser(anonymousUser);
+        }
+        if (anonymousUser && !anonymousUser.is_anonymous) {
+          const moved = await claimMergeTicket(supabase);
+          if (moved && active) {
+            window.location.reload();
+          }
         }
       })
       .catch((error) => {
