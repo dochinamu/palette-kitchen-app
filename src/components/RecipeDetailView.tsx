@@ -445,12 +445,6 @@ export function RecipeDetailView() {
             수정
           </Link>
           )}
-          <Link
-            href="/"
-            className="rounded-full px-3 py-1.5 text-[15px] font-semibold text-foreground active:bg-surface"
-          >
-            내 코스
-          </Link>
         </div>
       </header>
 
