@@ -233,6 +233,7 @@ export function TonightFunnel({
       startImportInputJob(video.url, null, {
         title: video.title,
         thumbnailUrl: video.thumbnail_url,
+        menuName: menu,
       });
       openActiveImportModal();
       onClose?.();

@@ -12,7 +12,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
-import { useImportJobs } from "@/components/ImportJobsProvider";
+import {
+  pickBestMatchingRecipe,
+  useImportJobs,
+} from "@/components/ImportJobsProvider";
 import { fetchUserFolderRows } from "@/lib/folders";
 import { openRecipe } from "@/lib/open-recipe";
 import {
@@ -186,12 +189,26 @@ export function ImportRecipeFlow() {
       .filter((index) => !duplicateIndexes.has(index));
   }, [foundRecipes, duplicateIndexes]);
 
+  // 메뉴 이름으로 찾은 영상에 레시피가 여러 개면, 그 메뉴 이름과 가장 맞는 하나만 고른다.
+  const menuName = importJob?.preview?.menuName ?? "";
+  const menuMatchIndex = useMemo(() => {
+    if (!menuName || foundRecipes.length <= 1 || result?.mode !== "input") {
+      return null;
+    }
+    const best = pickBestMatchingRecipe(result.data.recipes, menuName);
+    const index = result.data.recipes.indexOf(best);
+    return index >= 0 && selectableIndexes.includes(index) ? index : null;
+  }, [menuName, foundRecipes, result, selectableIndexes]);
+
   const selectedIndexes = useMemo(() => {
     if (importJob && selectionOverride?.jobId === importJob.id) {
       return selectionOverride.indexes;
     }
+    if (menuMatchIndex !== null) {
+      return new Set<number>([menuMatchIndex]);
+    }
     return new Set<number>(selectableIndexes);
-  }, [importJob, selectionOverride, selectableIndexes]);
+  }, [importJob, selectionOverride, selectableIndexes, menuMatchIndex]);
 
   const selectedFolderId = useMemo(() => {
     if (importJob && folderOverride?.jobId === importJob.id) {

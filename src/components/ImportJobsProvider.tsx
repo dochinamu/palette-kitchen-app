@@ -53,6 +53,8 @@ export type BackgroundImportResult =
 export interface ImportPreview {
   title: string;
   thumbnailUrl: string;
+  /** 메뉴 이름으로 찾은 영상이면 그 메뉴 이름. 영상에 레시피가 여러 개일 때 이것과 가장 맞는 하나만 담는다. */
+  menuName?: string;
 }
 
 export interface BackgroundImportJob {
