@@ -21,6 +21,10 @@ import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Recipe } from "@/types/recipe";
 
+function normalizeSearch(text: string): string {
+  return text.replace(/\s+/g, "").toLowerCase();
+}
+
 export function MyCoursesView({
   variant = "page",
 }: {
@@ -31,6 +35,8 @@ export function MyCoursesView({
   const isHome = variant === "home";
   const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
   const [isNewSheetOpen, setIsNewSheetOpen] = useState(false);
+  const [newSheetText, setNewSheetText] = useState("");
+  const [searchText, setSearchText] = useState("");
   const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
   useEffect(() => {
@@ -105,6 +111,7 @@ export function MyCoursesView({
       images: { url: string; alt: string }[];
       count: number;
       at: number;
+      searchText: string;
     }[] = [];
     for (const root of visibleRecipes) {
       if (nonRootIds.has(root.id)) {
@@ -129,10 +136,37 @@ export function MyCoursesView({
         }),
         count: playlist.length,
         at,
+        // 코스 안 레시피 이름, 재료, 찾아 둔 다음 끼니 이름으로 찾을 수 있게 모아 둔다.
+        searchText: normalizeSearch(
+          playlist
+            .map((item) =>
+              item.kind === "saved"
+                ? [
+                    item.recipe.name ?? "",
+                    ...item.recipe.ingredients.map((ingredient) => ingredient.name),
+                  ].join(" ")
+                : item.menu.name,
+            )
+            .join(" "),
+        ),
       });
     }
     return cards.sort((x, y) => y.at - x.at);
   }, [visibleRecipes, courseTrees]);
+
+  const trimmedSearch = searchText.trim();
+  const filteredCards = useMemo(() => {
+    const query = normalizeSearch(trimmedSearch);
+    if (!query) {
+      return courseCards;
+    }
+    return courseCards.filter((card) => card.searchText.includes(query));
+  }, [courseCards, trimmedSearch]);
+
+  function openNewSheet(text: string) {
+    setNewSheetText(text);
+    setIsNewSheetOpen(true);
+  }
 
   return (
     <div className="flex flex-1 flex-col bg-band">
@@ -140,7 +174,7 @@ export function MyCoursesView({
         {isHome ? (
           <div className="flex h-14 items-center justify-between">
             <span
-              className={`${fredoka.className} pl-1 text-[22px] leading-none font-semibold tracking-tight text-point`}
+              className={`${fredoka.className} pl-1 text-[26px] leading-none font-semibold tracking-tight text-point`}
             >
               Palette Kitchen
             </span>
@@ -198,7 +232,7 @@ export function MyCoursesView({
 
       {/* 색인 탭: 흰 탭이 아래 흰 시트와 이어진다. 탭 오른쪽 아래는 안으로 굽은 모서리. */}
       <div className="mt-3 flex items-end">
-        <h1 className="rounded-t-[24px] bg-background px-6 pt-4 pb-2 text-[19px] font-medium tracking-[-0.01em] text-foreground">
+        <h1 className="rounded-t-[22px] bg-background px-5 pt-3.5 pb-2.5 text-[18px] font-medium tracking-[-0.01em] text-foreground">
           전체
         </h1>
         <div className="relative h-6 w-6 bg-background" aria-hidden="true">
@@ -207,16 +241,16 @@ export function MyCoursesView({
       </div>
 
       <main
-        className={`flex flex-1 flex-col rounded-tr-[28px] bg-background px-5 pt-4 ${
+        className={`flex flex-1 flex-col rounded-tr-[28px] bg-background px-4 pt-4 ${
           isHome ? "pb-[calc(100px+env(safe-area-inset-bottom,0px))]" : "pb-12"
         }`}
       >
 
         {isLoading ? (
-          <div className="grid grid-cols-2 gap-x-3.5 gap-y-6">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-7">
             {Array.from({ length: 4 }).map((_, index) => (
               <div key={index}>
-                <div className="aspect-square w-full animate-pulse rounded-2xl bg-surface" />
+                <div className="aspect-[6/7] w-full animate-pulse rounded-2xl bg-surface" />
                 <div className="mt-2.5 h-4 w-2/3 animate-pulse rounded bg-surface" />
               </div>
             ))}
@@ -234,35 +268,88 @@ export function MyCoursesView({
             </Link>
           </div>
         ) : (
-          <ul className="grid grid-cols-2 gap-x-3.5 gap-y-6">
-            {courseCards.map((card) => (
+          <>
+          <label className="mb-5 flex h-12 items-center gap-2.5 rounded-full border-[1.5px] border-line px-4 focus-within:border-hint">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-5 w-5 shrink-0 text-muted"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
+              <path d="M16.5 16.5L21 21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+            <input
+              type="search"
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+              placeholder="레시피나 재료 검색"
+              enterKeyHint="search"
+              className="min-w-0 flex-1 bg-transparent text-[17px] text-foreground placeholder:text-hint focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {trimmedSearch && (
+              <button
+                type="button"
+                onClick={() => setSearchText("")}
+                aria-label="검색어 지우기"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-muted"
+              >
+                <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
+                  <path d="M7 7L17 17M17 7L7 17" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
+              </button>
+            )}
+          </label>
+
+          {filteredCards.length === 0 ? (
+            <div className="flex flex-col items-center pt-10 text-center">
+              <p className="text-[17px] text-foreground">
+                &lsquo;{trimmedSearch}&rsquo; 레시피는 아직 담지 않았어요
+              </p>
+              <button
+                type="button"
+                onClick={() => openNewSheet(trimmedSearch)}
+                className="mt-5 rounded-full bg-point px-5 py-3 text-[15px] font-semibold text-white active:opacity-80"
+              >
+                영상에서 찾아 담기
+              </button>
+            </div>
+          ) : (
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-7">
+            {filteredCards.map((card) => (
               <li key={card.id} className="min-w-0">
                 <Link
                   href={card.count > 1 ? `/course/${card.id}` : `/recipe/${card.id}`}
                   className="group flex min-w-0 flex-col"
                 >
-                  <FolderCover imageUrls={card.images} />
-                  <p className="mt-3 line-clamp-2 text-[17px] leading-snug font-medium tracking-[-0.01em] text-foreground">
+                  <FolderCover imageUrls={card.images} aspectClassName="aspect-[6/7]" />
+                  <p className="mt-3 line-clamp-2 text-[18px] leading-snug font-medium tracking-[-0.01em] text-foreground">
                     {card.title}
                   </p>
-                  {card.count > 1 && (
-                    <p className="mt-0.5 text-[15px] text-muted">
-                      {card.count}끼 코스
-                    </p>
-                  )}
+                  <p className="mt-0.5 text-[17px] text-muted">
+                    {card.count > 1 ? `${card.count}끼 코스` : "한 끼"}
+                  </p>
                 </Link>
               </li>
             ))}
           </ul>
+          )}
+          </>
         )}
       </main>
 
       {isHome && !isNewSheetOpen && (
-        <FloatingAddButton onClick={() => setIsNewSheetOpen(true)} />
+        <FloatingAddButton onClick={() => openNewSheet("")} />
       )}
 
       {isHome && isNewSheetOpen && (
-        <TonightFunnel variant="sheet" onClose={() => setIsNewSheetOpen(false)} />
+        <TonightFunnel
+          variant="sheet"
+          initialText={newSheetText}
+          autoStart={Boolean(newSheetText)}
+          onClose={() => setIsNewSheetOpen(false)}
+        />
       )}
 
       {isHome && (

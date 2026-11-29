@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
@@ -69,11 +70,16 @@ export function TonightFunnel({
   showBack = false,
   variant = "page",
   onClose,
+  initialText = "",
+  autoStart = false,
 }: {
   showBack?: boolean;
   /** sheet: 내 코스의 + 버튼에서 아래에서 올라오는 창 */
   variant?: "page" | "sheet";
   onClose?: () => void;
+  /** 전체에서 검색했는데 없을 때, 그 검색어로 바로 영상을 찾아 담는다. */
+  initialText?: string;
+  autoStart?: boolean;
 }) {
   const isSheet = variant === "sheet";
   const router = useRouter();
@@ -101,7 +107,7 @@ export function TonightFunnel({
     !browserEnv.isStandalone &&
     !isHomeGuideDismissed;
 
-  const [inputText, setInputText] = useState("");
+  const [inputText, setInputText] = useState(initialText);
   const [isFindingVideo, setIsFindingVideo] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
@@ -246,6 +252,19 @@ export function TonightFunnel({
       setIsFindingVideo(false);
     }
   }
+
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current || !initialText.trim()) {
+      return;
+    }
+    autoStartedRef.current = true;
+    queueMicrotask(() => {
+      void startFromText(initialText.trim());
+    });
+    // 처음 열릴 때 한 번만 시작한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, initialText]);
 
   async function handlePaste() {
     try {
