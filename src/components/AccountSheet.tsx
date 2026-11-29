@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { withErrorDetail } from "@/lib/oauth-error";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import {
   getBrowserEnvServerSnapshot,
@@ -64,7 +65,7 @@ export function AccountSheet({
       await linkGoogleAccount(window.location.href);
     } catch (error) {
       console.error("Failed to link Google account:", error);
-      onErrorMessageChange?.("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.");
+      onErrorMessageChange?.(withErrorDetail("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.", error));
       setIsSubmitting(false);
     }
   }
@@ -80,7 +81,7 @@ export function AccountSheet({
       await signInWithGoogleAccount(window.location.href);
     } catch (error) {
       console.error("Failed to sign in with Google:", error);
-      onErrorMessageChange?.("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.");
+      onErrorMessageChange?.(withErrorDetail("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.", error));
       setIsSubmitting(false);
     }
   }

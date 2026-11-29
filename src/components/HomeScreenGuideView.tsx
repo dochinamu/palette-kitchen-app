@@ -11,7 +11,7 @@ import {
   subscribeBrowserEnv,
 } from "@/lib/browser-env";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
-import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
+import { parseOAuthErrorFromUrl, withErrorDetail } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
 import { linkGoogleAccount } from "@/lib/supabase";
 
@@ -84,7 +84,7 @@ export function HomeScreenGuideView() {
       await linkGoogleAccount(window.location.href);
     } catch (error) {
       console.error("Failed to link Google identity:", error);
-      setAccountErrorMessage("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.");
+      setAccountErrorMessage(withErrorDetail("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.", error));
       setIsAccountSheetOpen(true);
       setIsLinking(false);
     }
