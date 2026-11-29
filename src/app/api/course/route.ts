@@ -10,7 +10,7 @@ export const maxDuration = 60;
 const DAILY_COURSE_LIMIT = 5;
 const DAILY_COURSE_LIMIT_ERROR =
   "오늘은 코스를 더 만들 수 없어요. 내일 다시 시도해 주세요.";
-const COURSE_EMPTY_ERROR = "이어 먹을 메뉴를 찾지 못했어요";
+const COURSE_EMPTY_ERROR = "다음 끼니 메뉴를 찾지 못했어요";
 const MAX_COURSE_MENUS = 3;
 
 function extractBearerToken(request: Request): string | null {
