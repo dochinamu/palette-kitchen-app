@@ -247,8 +247,8 @@ export function TonightFunnel() {
   }
 
   return (
-    <div className="relative flex flex-1 flex-col bg-background">
-      <header className="flex h-14 shrink-0 items-center justify-between px-4">
+    <div className="relative flex flex-1 flex-col bg-band">
+      <header className="flex h-16 shrink-0 items-center justify-between px-4 pt-2">
         <span
           className={`${fredoka.className} pl-1 text-[22px] leading-none font-semibold tracking-tight text-point`}
         >
@@ -290,8 +290,11 @@ export function TonightFunnel() {
         </div>
       </header>
 
-      <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
-        <main className="px-6 pt-10">
+      <form
+        onSubmit={handleSubmit}
+        className="mt-2 flex flex-1 flex-col rounded-t-[28px] bg-background"
+      >
+        <main className="px-6 pt-9">
           <h1 className="text-[26px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
             오늘 저녁,
             <br />

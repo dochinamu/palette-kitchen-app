@@ -25,7 +25,7 @@ export default async function Image() {
         style={{
           width: "100%",
           height: "100%",
-          backgroundColor: "#F9F5EC",
+          backgroundColor: "#FFFFFF",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
