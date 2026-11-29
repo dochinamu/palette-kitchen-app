@@ -532,7 +532,7 @@ export function RecipeDetailView() {
       </div>
 
       <main className="flex flex-1 flex-col px-5 pt-6 pb-12">
-        <h1 className="break-words text-2xl font-bold leading-snug tracking-tight text-foreground">
+        <h1 className="break-words text-2xl font-semibold leading-snug tracking-tight text-foreground">
           {recipe.name}
         </h1>
 

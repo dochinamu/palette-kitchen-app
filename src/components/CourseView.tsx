@@ -135,10 +135,10 @@ export function CourseView() {
         </button>
         {rootName && (
           <div className="mt-2 px-1">
-            <h1 className="text-[24px] leading-snug font-bold tracking-[-0.02em] text-foreground">
+            <h1 className="text-[24px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
               {rootName} 코스
             </h1>
-            <p className="mt-1 text-sm text-muted">{meals.length}끼</p>
+            <p className="mt-1 text-[15px] text-muted">{meals.length}끼</p>
           </div>
         )}
       </header>
@@ -179,7 +179,7 @@ export function CourseView() {
 
               const body = (
                 <div className="flex items-center gap-3.5 py-3">
-                  <span className="w-5 shrink-0 text-center text-sm font-bold text-point">
+                  <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point">
                     {meal.mealNumber}
                   </span>
                   <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-xl bg-surface">
@@ -199,7 +199,7 @@ export function CourseView() {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-[15px] leading-snug font-semibold text-foreground">
+                    <p className="line-clamp-2 text-[16px] leading-snug font-medium text-foreground">
                       {name}
                     </p>
                     {isReading ? (

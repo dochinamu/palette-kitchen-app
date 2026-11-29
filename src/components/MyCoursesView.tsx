@@ -198,7 +198,7 @@ export function MyCoursesView({
 
       {/* 색인 탭: 흰 탭이 아래 흰 시트와 이어진다. 탭 오른쪽 아래는 안으로 굽은 모서리. */}
       <div className="mt-3 flex items-end">
-        <h1 className="rounded-t-[24px] bg-background px-6 pt-4 pb-2 text-[20px] font-bold tracking-[-0.02em] text-foreground">
+        <h1 className="rounded-t-[24px] bg-background px-6 pt-4 pb-2 text-[19px] font-medium tracking-[-0.01em] text-foreground">
           전체
         </h1>
         <div className="relative h-6 w-6 bg-background" aria-hidden="true">
@@ -242,11 +242,11 @@ export function MyCoursesView({
                   className="group flex min-w-0 flex-col"
                 >
                   <FolderCover imageUrls={card.images} />
-                  <p className="mt-2.5 line-clamp-2 text-[15px] leading-snug font-bold text-foreground">
+                  <p className="mt-3 line-clamp-2 text-[17px] leading-snug font-medium tracking-[-0.01em] text-foreground">
                     {card.title}
                   </p>
                   {card.count > 1 && (
-                    <p className="mt-0.5 text-[13px] text-muted">
+                    <p className="mt-0.5 text-[15px] text-muted">
                       {card.count}끼 코스
                     </p>
                   )}
