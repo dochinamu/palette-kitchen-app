@@ -8,6 +8,7 @@ import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
+import { RecipeCover } from "@/components/RecipeCover";
 import { TonightFunnel } from "@/components/TonightFunnel";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import {
@@ -37,6 +38,7 @@ export function MyCoursesView({
   const [isNewSheetOpen, setIsNewSheetOpen] = useState(false);
   const [newSheetText, setNewSheetText] = useState("");
   const [searchText, setSearchText] = useState("");
+  const [tab, setTab] = useState<"all" | "course">("all");
   const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
   useEffect(() => {
@@ -163,6 +165,25 @@ export function MyCoursesView({
     return courseCards.filter((card) => card.searchText.includes(query));
   }, [courseCards, trimmedSearch]);
 
+  // 전체 탭: 담은 레시피를 하나씩, 최근에 담은 순서로.
+  const filteredRecipes = useMemo(() => {
+    const query = normalizeSearch(trimmedSearch);
+    const sorted = [...visibleRecipes].sort(
+      (x, y) => Date.parse(y.created_at ?? "") - Date.parse(x.created_at ?? ""),
+    );
+    if (!query) {
+      return sorted;
+    }
+    return sorted.filter((recipe) =>
+      normalizeSearch(
+        [recipe.name ?? "", ...recipe.ingredients.map((item) => item.name)].join(" "),
+      ).includes(query),
+    );
+  }, [visibleRecipes, trimmedSearch]);
+
+  const isEmptyResult =
+    tab === "all" ? filteredRecipes.length === 0 : filteredCards.length === 0;
+
   function openNewSheet(text: string) {
     setNewSheetText(text);
     setIsNewSheetOpen(true);
@@ -230,18 +251,37 @@ export function MyCoursesView({
         )}
       </header>
 
-      {/* 색인 탭: 흰 탭이 아래 흰 시트와 이어진다. 탭 오른쪽 아래는 안으로 굽은 모서리. */}
-      <div className="mt-3 flex items-end">
-        <h1 className="rounded-t-[22px] bg-background px-5 pt-3.5 pb-2.5 text-[18px] font-medium tracking-[-0.01em] text-foreground">
-          전체
-        </h1>
-        <div className="relative h-6 w-6 bg-background" aria-hidden="true">
-          <div className="absolute inset-0 rounded-bl-[24px] bg-band" />
-        </div>
+      {/* 색인 탭: 고른 탭은 흰색이라 아래 흰 시트와 이어진다. */}
+      <div className="mt-3 flex items-end gap-1">
+        {(
+          [
+            ["all", "전체"],
+            ["course", "코스"],
+          ] as const
+        ).map(([key, label]) => {
+          const isActive = tab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              aria-pressed={isActive}
+              className={`rounded-t-[22px] px-5 pt-3.5 pb-2.5 text-[18px] tracking-[-0.01em] transition-colors ${
+                isActive
+                  ? "bg-background font-medium text-foreground"
+                  : "bg-surface-pressed/60 text-muted"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       <main
-        className={`flex flex-1 flex-col rounded-tr-[28px] bg-background px-4 pt-4 ${
+        className={`flex flex-1 flex-col bg-background px-4 pt-4 ${
+          tab === "all" ? "rounded-tr-[28px]" : "rounded-t-[28px]"
+        } ${
           isHome ? "pb-[calc(100px+env(safe-area-inset-bottom,0px))]" : "pb-12"
         }`}
       >
@@ -302,7 +342,7 @@ export function MyCoursesView({
             )}
           </label>
 
-          {filteredCards.length === 0 ? (
+          {isEmptyResult && trimmedSearch ? (
             <div className="flex flex-col items-center pt-10 text-center">
               <p className="text-[17px] text-foreground">
                 &lsquo;{trimmedSearch}&rsquo; 레시피는 아직 담지 않았어요
@@ -315,6 +355,23 @@ export function MyCoursesView({
                 영상에서 찾아 담기
               </button>
             </div>
+          ) : tab === "all" ? (
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-7">
+            {filteredRecipes.map((recipe) => (
+              <li key={recipe.id} className="min-w-0">
+                <Link href={`/recipe/${recipe.id}`} className="group flex min-w-0 flex-col">
+                  <RecipeCover
+                    recipe={recipe}
+                    aspectClassName="aspect-[6/7]"
+                    roundedClassName="rounded-2xl"
+                  />
+                  <p className="mt-3 line-clamp-2 text-[18px] leading-snug font-medium tracking-[-0.01em] text-foreground">
+                    {recipe.name}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
           ) : (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-7">
             {filteredCards.map((card) => (
