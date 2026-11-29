@@ -149,7 +149,7 @@ function mapCourseErrorToKorean(error: unknown): {
     return {
       status: 504,
       message:
-        "이어 먹을 메뉴를 찾는 데 시간이 너무 오래 걸렸어요. 잠시 후 다시 시도해 주세요.",
+        "다음 끼니 메뉴를 찾는 데 시간이 너무 오래 걸렸어요. 잠시 후 다시 시도해 주세요.",
     };
   }
 
@@ -172,7 +172,7 @@ function mapCourseErrorToKorean(error: unknown): {
       return {
         status: 504,
         message:
-          "이어 먹을 메뉴를 찾는 데 시간이 너무 오래 걸렸어요. 잠시 후 다시 시도해 주세요.",
+          "다음 끼니 메뉴를 찾는 데 시간이 너무 오래 걸렸어요. 잠시 후 다시 시도해 주세요.",
       };
     }
 
@@ -205,7 +205,7 @@ function mapCourseErrorToKorean(error: unknown): {
 
   return {
     status: 500,
-    message: "이어 먹을 메뉴를 찾는 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
+    message: "다음 끼니 메뉴를 찾는 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
   };
 }
 
@@ -227,7 +227,7 @@ export async function suggestCourseMenus(params: {
     return {
       ok: false,
       status: 400,
-      error: "이어 먹을 메뉴를 찾지 못했어요",
+      error: "다음 끼니 메뉴를 찾지 못했어요",
     };
   }
 
@@ -305,7 +305,7 @@ export async function suggestCourseMenus(params: {
       return {
         ok: false,
         status: 422,
-        error: "이어 먹을 메뉴를 찾지 못했어요",
+        error: "다음 끼니 메뉴를 찾지 못했어요",
       };
     }
 
@@ -321,7 +321,7 @@ export async function suggestCourseMenus(params: {
       return {
         ok: false,
         status: 502,
-        error: "이어 먹을 메뉴를 찾지 못했어요",
+        error: "다음 끼니 메뉴를 찾지 못했어요",
       };
     }
 
@@ -330,7 +330,7 @@ export async function suggestCourseMenus(params: {
       return {
         ok: false,
         status: 422,
-        error: "이어 먹을 메뉴를 찾지 못했어요",
+        error: "다음 끼니 메뉴를 찾지 못했어요",
       };
     }
 

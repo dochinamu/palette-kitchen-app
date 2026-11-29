@@ -5,9 +5,9 @@ const WEB_FETCH_TIMEOUT_MS = 15_000;
 const MAX_HTML_CHARS = 2_000_000;
 
 export const WEB_FETCH_FAILED_ERROR =
-  "이 페이지를 열 수 없어요. 레시피 부분을 캡처해서 사진으로 추가해 보세요";
+  "이 페이지를 열 수 없어요";
 export const WEB_EMPTY_RECIPE_ERROR =
-  "이 페이지에서 레시피를 찾지 못했어요. 레시피 부분을 캡처해서 사진으로 추가해 보세요";
+  "이 페이지에서 레시피를 찾지 못했어요";
 
 function isSafePublicUrl(rawUrl: string): URL | null {
   let parsed: URL;

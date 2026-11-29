@@ -723,7 +723,7 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
               typeof data.error === "string" &&
               data.error.trim()
                 ? data.error
-                : "이어 먹을 메뉴를 찾지 못했어요";
+                : "다음 끼니 메뉴를 찾지 못했어요";
             setCourseMenuJobs((prev) => ({
               ...prev,
               [recipeId]: {
@@ -748,7 +748,7 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
                 status: "error",
                 progress: 0,
                 menus: null,
-                errorMessage: "이어 먹을 메뉴를 찾지 못했어요",
+                errorMessage: "다음 끼니 메뉴를 찾지 못했어요",
               },
             }));
             return;
@@ -788,7 +788,7 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
               status: "error",
               progress: 0,
               menus: null,
-              errorMessage: "이어 먹을 메뉴를 찾지 못했어요",
+              errorMessage: "다음 끼니 메뉴를 찾지 못했어요",
             },
           }));
         }
@@ -988,7 +988,7 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
         entries.push({
           kind: "course-menu",
           startedAt: job.startedAt,
-          title: "이어 먹을 메뉴를 찾고 있어요",
+          title: "다음 끼니 메뉴를 찾고 있어요",
           showWarning: true,
           clickable: false,
         });

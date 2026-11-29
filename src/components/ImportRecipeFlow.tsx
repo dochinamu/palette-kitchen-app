@@ -58,6 +58,10 @@ function CheckIcon({ className }: { className?: string }) {
   );
 }
 
+// 12/1 검증 기간에는 이어 먹기만 재기 위해 링크 붙여넣기 말고 다른 입구와 폴더 고르기를 숨긴다.
+const SHOW_EXTRA_INPUTS = false;
+const SHOW_FOLDER_PICKER = false;
+
 export function ImportRecipeFlow() {
   const router = useRouter();
   const { user } = useAuth();
@@ -436,6 +440,8 @@ export function ImportRecipeFlow() {
               </button>
             </form>
 
+            {SHOW_EXTRA_INPUTS && (
+            <>
             <div className="my-4 flex items-center gap-3">
               <div className="h-px flex-1 bg-line" />
               <span className="text-xs text-muted">또는</span>
@@ -464,6 +470,8 @@ export function ImportRecipeFlow() {
                 직접 입력
               </button>
             </div>
+            </>
+            )}
           </div>
         </div>
       )}
@@ -538,7 +546,7 @@ export function ImportRecipeFlow() {
               </p>
 
               <div className="mt-6 flex w-full flex-col gap-2.5">
-                {importJob.suggestPhotoOnError && (
+                {SHOW_EXTRA_INPUTS && importJob.suggestPhotoOnError && (
                   <button
                     type="button"
                     onClick={() => imageInputRef.current?.click()}
@@ -551,7 +559,7 @@ export function ImportRecipeFlow() {
                   type="button"
                   onClick={handleRetry}
                   className={`w-full rounded-xl py-3.5 text-[15px] font-semibold ${
-                    importJob.suggestPhotoOnError
+                    SHOW_EXTRA_INPUTS && importJob.suggestPhotoOnError
                       ? "border border-line bg-background text-foreground"
                       : "bg-tomato text-white"
                   }`}
@@ -681,6 +689,7 @@ export function ImportRecipeFlow() {
             </main>
 
             <footer className="border-t border-line bg-background px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              {SHOW_FOLDER_PICKER && (
               <div className="mb-4">
                 <FolderPicker
                   folders={folders}
@@ -693,6 +702,7 @@ export function ImportRecipeFlow() {
                   disabled={isSaving}
                 />
               </div>
+              )}
               {saveError && (
                 <p className="mb-2.5 text-center text-xs text-tomato">
                   {saveError}

@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
 import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
-import { CourseStack } from "@/components/CourseStack";
+import { CourseSequence } from "@/components/CourseSequence";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
 import { useImportJobs } from "@/components/ImportJobsProvider";
@@ -23,7 +23,7 @@ import {
   getBrowserEnvSnapshot,
   subscribeBrowserEnv,
 } from "@/lib/browser-env";
-import { buildCourseTrees } from "@/lib/course-tree";
+import { buildCourseTrees, flattenCourseTree } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
@@ -106,17 +106,17 @@ function subscribeHomeTab(callback: () => void) {
 function getHomeTabSnapshot(): HomeTab {
   try {
     const stored = window.localStorage.getItem(HOME_TAB_STORAGE_KEY);
-    if (stored === "all" || stored === "courses") {
-      return stored;
+    if (stored === "courses") {
+      return "courses";
     }
-    return "cookbooks";
+    return "all";
   } catch {
-    return "cookbooks";
+    return "all";
   }
 }
 
 function getHomeTabServerSnapshot(): HomeTab {
-  return "cookbooks";
+  return "all";
 }
 
 function subscribeHomeGuideDismissed(callback: () => void) {
@@ -443,15 +443,15 @@ export function RecipeBookHome() {
         >
           <button
             type="button"
-            onClick={() => handleSelectTab("cookbooks")}
+            onClick={() => handleSelectTab("all")}
             className={`relative pb-2.5 text-[15px] transition-colors ${
-              activeTab === "cookbooks"
+              activeTab === "all"
                 ? "font-bold text-foreground"
                 : "font-medium text-muted"
             }`}
           >
-            레시피북
-            {activeTab === "cookbooks" && (
+            전체
+            {activeTab === "all" && (
               <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-tomato" />
             )}
           </button>
@@ -467,21 +467,6 @@ export function RecipeBookHome() {
           >
             코스
             {activeTab === "courses" && (
-              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-tomato" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectTab("all")}
-            className={`relative pb-2.5 text-[15px] transition-colors ${
-              activeTab === "all"
-                ? "font-bold text-foreground"
-                : "font-medium text-muted"
-            }`}
-          >
-            전체
-            {activeTab === "all" && (
               <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-tomato" />
             )}
           </button>
@@ -603,7 +588,7 @@ export function RecipeBookHome() {
           courseTrees.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
               <p className="text-[15px] font-medium text-foreground">
-                아직 이어 먹은 끼니가 없어요
+                아직 같은 재료로 차린 끼니가 없어요
               </p>
               <p className="mt-1.5 text-sm text-muted">
                 레시피에서 이 재료로 다음 끼니 차리기를 눌러 보세요
@@ -612,7 +597,19 @@ export function RecipeBookHome() {
           ) : (
             <div className="flex flex-col gap-7">
               {courseTrees.map((tree) => (
-                <CourseStack key={tree.root.recipe.id} tree={tree} />
+                <section key={tree.root.recipe.id} className="min-w-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="min-w-0 truncate text-sm font-bold tracking-tight text-foreground">
+                      {tree.root.recipe.name} 코스
+                    </h2>
+                    <span className="shrink-0 text-xs text-muted">
+                      {flattenCourseTree(tree).length}끼
+                    </span>
+                  </div>
+                  <div className="mt-3">
+                    <CourseSequence tree={tree} />
+                  </div>
+                </section>
               ))}
             </div>
           )

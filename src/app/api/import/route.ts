@@ -8,9 +8,9 @@ import { readYouTubeRecipes } from "@/lib/youtube-read";
 export const maxDuration = 60;
 
 const INSTAGRAM_EMPTY_ERROR =
-  "이 게시물에서 레시피를 찾지 못했어요. 화면을 캡처해서 사진으로 추가해 보세요";
+  "이 게시물에서 레시피를 찾지 못했어요";
 const TIKTOK_EMPTY_ERROR =
-  "이 영상에서 레시피를 찾지 못했어요. 화면을 캡처해서 사진으로 추가해 보세요";
+  "이 영상에서 레시피를 찾지 못했어요";
 
 function decodeHtmlEntities(input: string): string {
   return input

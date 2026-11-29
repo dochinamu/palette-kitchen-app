@@ -53,6 +53,10 @@ function CheckMarkIcon({ className }: { className?: string }) {
   );
 }
 
+// 12/1 검증 기간에는 이어 먹기만 재기 위해 폴더와 편집 입구를 숨긴다.
+const SHOW_FOLDER_CHIP = false;
+const SHOW_EDIT_BUTTON = false;
+
 export function RecipeDetailView() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -146,8 +150,7 @@ export function RecipeDetailView() {
   }, [userRecipes, recipe, courseMenus]);
 
   function handleBack() {
-    const fallbackUrl = recipe?.folder_id ? `/folder/${recipe.folder_id}` : "/";
-    navigateBackOrFallback(router, fallbackUrl);
+    navigateBackOrFallback(router, "/");
   }
 
   async function handleSelectFolder(nextFolderId: string | null) {
@@ -344,12 +347,14 @@ export function RecipeDetailView() {
           </svg>
         </button>
 
+        {SHOW_EDIT_BUTTON && (
         <Link
           href={`/recipe/${recipe.id}/edit`}
           className="rounded-full border border-line bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground"
         >
           수정
         </Link>
+        )}
       </header>
 
       <div
@@ -388,6 +393,7 @@ export function RecipeDetailView() {
         </h1>
 
         <div className="mt-3 flex items-center justify-between gap-3">
+          {SHOW_FOLDER_CHIP && (
           <button
             type="button"
             disabled={isUpdatingFolder}
@@ -396,6 +402,7 @@ export function RecipeDetailView() {
           >
             {folderChipLabel}
           </button>
+          )}
 
           {originalVideoUrl && (
             <a
@@ -408,42 +415,6 @@ export function RecipeDetailView() {
             </a>
           )}
         </div>
-
-        {courseTree && (
-          <section className="mt-6">
-            <h2 className="text-sm font-bold tracking-tight text-foreground">
-              이어 먹는 끼니
-            </h2>
-            <div className="mt-3">
-              <CourseSequence tree={courseTree} currentRecipeId={recipe.id} />
-            </div>
-          </section>
-        )}
-
-        <section className="mt-8">
-          <h2 className="text-base font-bold tracking-tight text-foreground">
-            재료
-          </h2>
-
-          <ul className="mt-3 divide-y divide-line border-t border-line">
-            {recipe.ingredients.map((ingredient, index) => (
-              <li
-                key={`${ingredient.name}-${index}`}
-                className="flex items-center justify-between gap-3 py-3.5"
-              >
-                <span className="min-w-0 flex-1 break-words text-[15px] leading-snug text-foreground">
-                  {ingredient.name}
-                </span>
-
-                {ingredient.amount ? (
-                  <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
-                    {ingredient.amount}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
 
         {recipe.ingredients.length > 0 && (
           <section className="mt-6">
@@ -582,7 +553,7 @@ export function RecipeDetailView() {
             ) : isCourseMenuLoading ? (
               <div className="rounded-xl bg-tomato-light px-4 py-4 text-center">
                 <p className="text-sm font-semibold text-tomato">
-                  이어 먹을 메뉴를 찾고 있어요
+                  다음 끼니 메뉴를 찾고 있어요
                 </p>
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-placeholder">
                   <div
@@ -617,6 +588,42 @@ export function RecipeDetailView() {
             )}
           </section>
         )}
+
+        {courseTree && (
+          <section className="mt-6">
+            <h2 className="text-sm font-bold tracking-tight text-foreground">
+              같은 재료로 차린 끼니
+            </h2>
+            <div className="mt-3">
+              <CourseSequence tree={courseTree} currentRecipeId={recipe.id} />
+            </div>
+          </section>
+        )}
+
+        <section className="mt-8">
+          <h2 className="text-base font-bold tracking-tight text-foreground">
+            재료
+          </h2>
+
+          <ul className="mt-3 divide-y divide-line border-t border-line">
+            {recipe.ingredients.map((ingredient, index) => (
+              <li
+                key={`${ingredient.name}-${index}`}
+                className="flex items-center justify-between gap-3 py-3.5"
+              >
+                <span className="min-w-0 flex-1 break-words text-[15px] leading-snug text-foreground">
+                  {ingredient.name}
+                </span>
+
+                {ingredient.amount ? (
+                  <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
+                    {ingredient.amount}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section className="mt-9">
           <h2 className="text-base font-bold tracking-tight text-foreground">
