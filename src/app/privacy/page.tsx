@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "개인정보처리방침 | Palette Kitchen",
 };
 
-const CONTACT_EMAIL = "gpdms6420@naver.com";
+const CONTACT_EMAIL = "3e_0nz0ne@naver.com";
 
 const sections: { title: string; items: string[] }[] = [
   {
