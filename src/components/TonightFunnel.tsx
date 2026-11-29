@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
 import { AccountSheet } from "@/components/AccountSheet";
+import { useAuth } from "@/components/AnonymousAuthProvider";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import {
   getBrowserEnvServerSnapshot,
@@ -17,8 +18,10 @@ import {
   subscribeBrowserEnv,
 } from "@/lib/browser-env";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
+import { fetchUserRecipes } from "@/lib/recipes";
 import { getSupabaseAccessToken } from "@/lib/supabase";
-import type { CourseVideo } from "@/types/recipe";
+import { extractYouTubeVideoId } from "@/lib/youtube";
+import type { CourseVideo, Recipe } from "@/types/recipe";
 
 const MAX_MENU_LENGTH = 30;
 // 뭘 먹을지 바로 안 떠오르는 사람을 위한 예시. 재료를 묶음으로 사게 되는 메뉴라 이어 먹기의 첫 끼로 맞는다.
@@ -62,7 +65,11 @@ function getHomeGuideDismissedServerSnapshot(): boolean {
 
 export function TonightFunnel() {
   const router = useRouter();
-  const { startImportInputJob, openActiveImportModal } = useImportJobs();
+  const { user, isReady } = useAuth();
+  const userId = user?.id ?? null;
+  const { startImportInputJob, openActiveImportModal, recipesRevision } =
+    useImportJobs();
+  const [savedRecipes, setSavedRecipes] = useState<Recipe[]>([]);
 
   const browserEnv = useSyncExternalStore(
     subscribeBrowserEnv,
@@ -108,6 +115,37 @@ export function TonightFunnel() {
     };
   }, [router]);
 
+  // 이미 담은 영상이면 다시 읽지 않고 그 레시피로 바로 간다.
+  useEffect(() => {
+    if (!isReady || !userId) {
+      return;
+    }
+    let active = true;
+    fetchUserRecipes(userId)
+      .then((list) => {
+        if (active) {
+          setSavedRecipes(list);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to fetch saved recipes for home:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isReady, userId, recipesRevision]);
+
+  function findSavedRecipe(videoId: string | null, url: string | null): Recipe | null {
+    const list = user ? savedRecipes : [];
+    return (
+      list.find(
+        (recipe) =>
+          (videoId && recipe.video_id === videoId) ||
+          (url && (recipe.source_url === url || recipe.video_url === url)),
+      ) ?? null
+    );
+  }
+
   async function findTopVideo(menu: string): Promise<CourseVideo | null> {
     const accessToken = await getSupabaseAccessToken();
     const headers: Record<string, string> = {
@@ -149,6 +187,11 @@ export function TonightFunnel() {
     setErrorMessage("");
 
     if (looksLikeLink(text)) {
+      const saved = findSavedRecipe(extractYouTubeVideoId(text), text);
+      if (saved) {
+        router.push(`/recipe/${saved.id}`);
+        return;
+      }
       startImportInputJob(text, null);
       openActiveImportModal();
       return;
@@ -160,6 +203,11 @@ export function TonightFunnel() {
       const video = await findTopVideo(menu);
       if (!video) {
         setErrorMessage(`${menu} 영상을 찾지 못했어요. 다른 이름으로 써 주세요.`);
+        return;
+      }
+      const saved = findSavedRecipe(video.video_id, video.url);
+      if (saved) {
+        router.push(`/recipe/${saved.id}`);
         return;
       }
       startImportInputJob(video.url, null, {
