@@ -26,11 +26,31 @@ import type { Folder, Recipe } from "@/types/recipe";
 
 function getEmbedUrl(videoId: string, startSeconds: number | null): string {
   if (startSeconds === null) {
-    return `https://www.youtube.com/embed/${videoId}`;
+    return `https://www.youtube.com/embed/${videoId}?autoplay=1`;
   }
 
   const start = Math.max(0, startSeconds - 3);
-  return `https://www.youtube.com/embed/${videoId}?start=${start}`;
+  return `https://www.youtube.com/embed/${videoId}?autoplay=1&start=${start}`;
+}
+
+function getYouTubeThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+}
+
+function withStartTime(url: string, startSeconds: number | null): string {
+  if (startSeconds === null) {
+    return url;
+  }
+  const start = Math.max(0, startSeconds - 3);
+  return `${url}${url.includes("?") ? "&" : "?"}t=${start}s`;
+}
+
+function PlayIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z" />
+    </svg>
+  );
 }
 
 function CheckMarkIcon({ className }: { className?: string }) {
@@ -118,6 +138,41 @@ export function RecipeDetailView() {
       active = false;
     };
   }, [isReady, user, recipeId, recipesRevision, foldersRevision]);
+
+  const embedCheckVideoId =
+    recipe?.source === "youtube" && recipe.video_id ? recipe.video_id : null;
+  const [embedCheck, setEmbedCheck] = useState<{
+    videoId: string;
+    embeddable: boolean;
+  } | null>(null);
+  const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!embedCheckVideoId) {
+      return;
+    }
+
+    let active = true;
+    fetch(`/api/youtube/embeddable?id=${encodeURIComponent(embedCheckVideoId)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { embeddable?: unknown } | null) => {
+        if (active) {
+          setEmbedCheck({
+            videoId: embedCheckVideoId,
+            embeddable: data?.embeddable !== false,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setEmbedCheck({ videoId: embedCheckVideoId, embeddable: true });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [embedCheckVideoId]);
 
   const isLoading =
     !isReady || (currentKey !== null && loadedKey !== currentKey);
@@ -367,13 +422,50 @@ export function RecipeDetailView() {
         }`}
       >
         {isYouTubeVideo && recipe.video_id ? (
-          <iframe
-            src={getEmbedUrl(recipe.video_id, recipe.start_seconds)}
-            title={recipe.name ?? "YouTube video"}
-            className="h-full w-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
+          playingVideoId === recipe.video_id ? (
+            <iframe
+              src={getEmbedUrl(recipe.video_id, recipe.start_seconds)}
+              title={recipe.name ?? "YouTube video"}
+              className="h-full w-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          ) : (
+            <button
+              type="button"
+              aria-label={recipe.name ?? "영상 재생"}
+              onClick={() => {
+                const videoId = recipe.video_id;
+                if (!videoId) {
+                  return;
+                }
+                const isBlocked =
+                  embedCheck?.videoId === videoId && !embedCheck.embeddable;
+                if (isBlocked) {
+                  const url = withStartTime(
+                    originalVideoUrl ?? toCanonicalYouTubeUrl(videoId),
+                    recipe.start_seconds,
+                  );
+                  window.open(url, "_blank", "noopener,noreferrer");
+                  return;
+                }
+                setPlayingVideoId(videoId);
+              }}
+              className="group absolute inset-0 block h-full w-full"
+            >
+              <Image
+                src={getYouTubeThumbnailUrl(recipe.video_id)}
+                alt={recipe.name ?? ""}
+                fill
+                unoptimized
+                priority
+                className="object-cover"
+              />
+              <span className="absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white transition-transform group-active:scale-95">
+                <PlayIcon className="ml-0.5 h-6 w-6" />
+              </span>
+            </button>
+          )
         ) : recipe.photo_url ? (
           <Image
             src={recipe.photo_url}
@@ -423,7 +515,7 @@ export function RecipeDetailView() {
                 <h2 className="text-sm font-bold tracking-tight text-foreground">
                   다음 끼니는 뭘로 차려 볼까요?
                 </h2>
-                <div className="mt-3 flex flex-col gap-3">
+                <div className="mt-3 flex flex-col gap-4">
                   {courseMenus.slice(0, 3).map((menu) => {
                     const reusedText = `이어 쓰는 재료 ${menu.reused_ingredients.join(", ")}`;
                     const extraText =
@@ -442,15 +534,15 @@ export function RecipeDetailView() {
                           href={searchUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex w-full items-center gap-3 rounded-xl border border-line bg-background p-2.5 text-left transition-colors active:bg-placeholder"
+                          className="block w-full overflow-hidden rounded-xl border border-line bg-background text-left transition-colors active:bg-placeholder"
                         >
-                          <div className="relative aspect-video w-[112px] shrink-0 overflow-hidden rounded-lg bg-tomato-light">
+                          <div className="relative aspect-video w-full overflow-hidden bg-tomato-light">
                             <div className="flex h-full w-full items-center justify-center">
-                              <BowlIcon className="h-7 w-7 text-tomato" />
+                              <BowlIcon className="h-10 w-10 text-tomato" />
                             </div>
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-bold text-foreground">
+                          <div className="min-w-0 px-3 py-2.5">
+                            <p className="truncate text-[15px] font-bold text-foreground">
                               {menu.name}
                             </p>
                             <p className="mt-1 truncate text-xs text-muted">
@@ -507,9 +599,9 @@ export function RecipeDetailView() {
                             videoId: video.video_id,
                           });
                         }}
-                        className="flex w-full items-center gap-3 rounded-xl border border-line bg-background p-2.5 text-left transition-colors active:bg-placeholder disabled:opacity-75"
+                        className="block w-full overflow-hidden rounded-xl border border-line bg-background text-left transition-colors active:bg-placeholder disabled:opacity-75"
                       >
-                        <div className="relative aspect-video w-[112px] shrink-0 overflow-hidden rounded-lg bg-placeholder">
+                        <div className="relative aspect-video w-full overflow-hidden bg-placeholder">
                           <Image
                             src={video.thumbnail_url}
                             alt={menu.name}
@@ -518,9 +610,9 @@ export function RecipeDetailView() {
                             className="object-cover"
                           />
                         </div>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 px-3 py-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">
+                            <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-foreground">
                               {menu.name}
                             </p>
                             {savedRecipeId ? (
