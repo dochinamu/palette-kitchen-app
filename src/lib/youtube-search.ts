@@ -153,6 +153,7 @@ export async function searchTopYouTubeRecipeVideo(
   const searchParams = new URLSearchParams({
     part: "snippet",
     type: "video",
+    videoEmbeddable: "true",
     maxResults: "5",
     regionCode: "KR",
     relevanceLanguage: "ko",
@@ -319,4 +320,48 @@ export async function searchTopYouTubeRecipeVideo(
   }
 
   return { ok: true, video: bestVideo, quotaExceeded: false };
+}
+
+/**
+ * Returns whether a YouTube video can be played inside an iframe on other sites.
+ * Falls back to true when the check itself fails, so the player is still tried.
+ */
+export async function fetchYouTubeEmbeddable(videoId: string): Promise<boolean> {
+  const trimmedId = videoId.trim();
+  if (!trimmedId) {
+    return true;
+  }
+
+  let apiKey: string;
+  try {
+    apiKey = getYouTubeApiKey();
+  } catch {
+    return true;
+  }
+
+  const params = new URLSearchParams({
+    part: "status",
+    id: trimmedId,
+    key: apiKey,
+  });
+
+  try {
+    const response = await fetchJsonWithTimeout(
+      `${YOUTUBE_VIDEOS_ENDPOINT}?${params.toString()}`,
+    );
+    if (!response.ok || !response.data || typeof response.data !== "object") {
+      return true;
+    }
+
+    const items = (response.data as { items?: unknown }).items;
+    if (!Array.isArray(items) || items.length === 0) {
+      return true;
+    }
+
+    const status = (items[0] as { status?: { embeddable?: unknown } }).status;
+    return status?.embeddable !== false;
+  } catch (error) {
+    console.error("[youtube-search] embeddable check failed:", error);
+    return true;
+  }
 }
