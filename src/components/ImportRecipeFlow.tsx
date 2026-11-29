@@ -353,7 +353,7 @@ export function ImportRecipeFlow() {
   function openFirstSavedRecipe(saved: Recipe[]) {
     const first = saved[0];
     if (first) {
-      router.push(`/recipe/${first.id}`);
+      router.push(`/recipe/${first.id}?saved=1`);
     }
   }
 

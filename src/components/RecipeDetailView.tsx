@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
 import { CourseSequence } from "@/components/CourseSequence";
@@ -90,6 +90,18 @@ export function RecipeDetailView() {
     startCourseCardJob,
   } = useImportJobs();
   const recipeId = typeof params?.id === "string" ? params.id : "";
+  const searchParams = useSearchParams();
+  // 홈에서 막 담고 들어왔으면 어디에 담겼는지 한 번 알려 준다.
+  const [justSavedRecipeId] = useState<string | null>(() =>
+    searchParams.get("saved") === "1" ? recipeId : null,
+  );
+
+  useEffect(() => {
+    if (searchParams.get("saved") !== "1") {
+      return;
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [searchParams]);
 
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -402,15 +414,33 @@ export function RecipeDetailView() {
           </svg>
         </button>
 
-        {SHOW_EDIT_BUTTON && (
-        <Link
-          href={`/recipe/${recipe.id}/edit`}
-          className="rounded-full border border-line bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground"
-        >
-          수정
-        </Link>
-        )}
+        <div className="flex items-center gap-1">
+          {SHOW_EDIT_BUTTON && (
+          <Link
+            href={`/recipe/${recipe.id}/edit`}
+            className="rounded-full border border-line bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground"
+          >
+            수정
+          </Link>
+          )}
+          <Link
+            href="/courses"
+            className="rounded-full px-3 py-1.5 text-[15px] font-semibold text-foreground active:bg-surface"
+          >
+            내 코스
+          </Link>
+        </div>
       </header>
+
+      {justSavedRecipeId === recipe.id && (
+        <Link
+          href="/courses"
+          className="flex items-center justify-between gap-3 bg-point-light px-5 py-3 text-sm font-semibold text-foreground"
+        >
+          <span>이 레시피를 내 코스에 담았어요</span>
+          <span className="shrink-0 text-muted">보기</span>
+        </Link>
+      )}
 
       <div
         className={`relative w-full overflow-hidden ${
