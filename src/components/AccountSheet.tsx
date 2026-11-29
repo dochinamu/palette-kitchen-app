@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import {
   getBrowserEnvServerSnapshot,
@@ -211,6 +212,16 @@ export function AccountSheet({
             )}
           </div>
         )}
+
+        <div className="mt-6 text-center">
+          <Link
+            href="/privacy"
+            onClick={onClose}
+            className="text-[11px] text-muted underline underline-offset-4"
+          >
+            개인정보처리방침
+          </Link>
+        </div>
       </div>
     </div>
   );
