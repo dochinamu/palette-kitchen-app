@@ -418,7 +418,7 @@ export function RecipeDetailView() {
             ? "aspect-video bg-placeholder"
             : recipe.photo_url
               ? "aspect-[4/3] bg-placeholder"
-              : "flex aspect-[4/3] items-center justify-center bg-tomato-light"
+              : "flex aspect-[4/3] items-center justify-center bg-point-light"
         }`}
       >
         {isYouTubeVideo && recipe.video_id ? (
@@ -475,7 +475,7 @@ export function RecipeDetailView() {
             className="object-cover"
           />
         ) : (
-          <BowlIcon className="h-14 w-14 text-tomato" />
+          <BowlIcon className="h-14 w-14 text-point" />
         )}
       </div>
 
@@ -536,9 +536,9 @@ export function RecipeDetailView() {
                           rel="noopener noreferrer"
                           className="block w-full overflow-hidden rounded-xl border border-line bg-background text-left transition-colors active:bg-placeholder"
                         >
-                          <div className="relative aspect-video w-full overflow-hidden bg-tomato-light">
+                          <div className="relative aspect-video w-full overflow-hidden bg-point-light">
                             <div className="flex h-full w-full items-center justify-center">
-                              <BowlIcon className="h-10 w-10 text-tomato" />
+                              <BowlIcon className="h-10 w-10 text-point" />
                             </div>
                           </div>
                           <div className="min-w-0 px-3 py-2.5">
@@ -616,7 +616,7 @@ export function RecipeDetailView() {
                               {menu.name}
                             </p>
                             {savedRecipeId ? (
-                              <span className="shrink-0 rounded-full bg-tomato-light px-2 py-0.5 text-[11px] font-semibold text-tomato">
+                              <span className="shrink-0 rounded-full bg-point-light px-2 py-0.5 text-[11px] font-semibold text-point">
                                 저장됨
                               </span>
                             ) : isCardReading ? (
@@ -632,7 +632,7 @@ export function RecipeDetailView() {
                             {extraText}
                           </p>
                           {cardError && (
-                            <p className="mt-1 break-words text-[11px] text-tomato">
+                            <p className="mt-1 break-words text-[11px] text-point">
                               {cardError}
                             </p>
                           )}
@@ -643,13 +643,13 @@ export function RecipeDetailView() {
                 </div>
               </div>
             ) : isCourseMenuLoading ? (
-              <div className="rounded-xl bg-tomato-light px-4 py-4 text-center">
-                <p className="text-sm font-semibold text-tomato">
+              <div className="rounded-xl bg-point-light px-4 py-4 text-center">
+                <p className="text-sm font-semibold text-point">
                   다음 끼니 메뉴를 찾고 있어요
                 </p>
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-placeholder">
                   <div
-                    className="h-full rounded-full bg-tomato transition-[width] duration-150 ease-out"
+                    className="h-full rounded-full bg-point transition-[width] duration-150 ease-out"
                     style={{
                       width: `${Math.round(activeCourseMenuJob?.progress ?? 0)}%`,
                     }}
@@ -667,12 +667,12 @@ export function RecipeDetailView() {
                       ingredients: recipe.ingredients,
                     })
                   }
-                  className="w-full rounded-xl bg-tomato-light py-3.5 text-sm font-semibold text-tomato transition-opacity active:opacity-80"
+                  className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-point transition-opacity active:opacity-80"
                 >
                   이 재료로 다음 끼니 차리기
                 </button>
                 {courseMenuError && (
-                  <p className="mt-2 text-center text-xs text-tomato">
+                  <p className="mt-2 text-center text-xs text-point">
                     {courseMenuError}
                   </p>
                 )}
@@ -725,7 +725,7 @@ export function RecipeDetailView() {
           <ol className="mt-3.5 flex flex-col gap-4">
             {recipe.steps.map((stepText, index) => (
               <li key={index} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
                   {index + 1}
                 </span>
                 <p className="min-w-0 flex-1 break-words text-[15px] leading-relaxed text-foreground">
@@ -768,7 +768,7 @@ export function RecipeDetailView() {
               >
                 <span>폴더 없음</span>
                 {recipe.folder_id === null && (
-                  <CheckMarkIcon className="h-5 w-5 shrink-0 text-tomato" />
+                  <CheckMarkIcon className="h-5 w-5 shrink-0 text-point" />
                 )}
               </button>
 
@@ -785,7 +785,7 @@ export function RecipeDetailView() {
                       {folder.name}
                     </span>
                     {isSelected && (
-                      <CheckMarkIcon className="h-5 w-5 shrink-0 text-tomato" />
+                      <CheckMarkIcon className="h-5 w-5 shrink-0 text-point" />
                     )}
                   </button>
                 );
@@ -798,7 +798,7 @@ export function RecipeDetailView() {
                   setNewFolderName("");
                   setIsNewFolderOpen(true);
                 }}
-                className="flex w-full items-center py-3.5 text-left text-[15px] font-semibold text-tomato"
+                className="flex w-full items-center py-3.5 text-left text-[15px] font-semibold text-point"
               >
                 + 새 폴더
               </button>
@@ -832,7 +832,7 @@ export function RecipeDetailView() {
                 placeholder="폴더 이름"
                 autoFocus
                 disabled={isCreatingFolder}
-                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-point focus:outline-none"
               />
 
               <div className="mt-4 flex gap-2.5">
@@ -847,7 +847,7 @@ export function RecipeDetailView() {
                 <button
                   type="submit"
                   disabled={!newFolderName.trim() || isCreatingFolder}
-                  className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+                  className="flex-1 rounded-xl bg-point py-3 text-sm font-semibold text-white disabled:opacity-40"
                 >
                   저장
                 </button>
@@ -889,7 +889,7 @@ export function RecipeDetailView() {
                 type="button"
                 disabled={isDeleting}
                 onClick={() => void handleConfirmDelete()}
-                className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+                className="flex-1 rounded-xl bg-point py-3 text-sm font-semibold text-white disabled:opacity-40"
               >
                 삭제
               </button>

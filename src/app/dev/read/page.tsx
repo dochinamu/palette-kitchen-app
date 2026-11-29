@@ -90,13 +90,13 @@ export default function DevReadPage() {
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="유튜브 링크를 붙여 넣어 주세요"
-            className="w-full rounded-lg border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+            className="w-full rounded-lg border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-point focus:outline-none"
             disabled={isLoading}
           />
           <button
             type="submit"
             disabled={isLoading || !url.trim()}
-            className="w-full rounded-lg bg-tomato px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
+            className="w-full rounded-lg bg-point px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
           >
             {isLoading ? `읽는 중... ${elapsedSeconds}초` : "레시피 읽기"}
           </button>

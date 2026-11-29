@@ -1,13 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
+  --background: #f9f5ec;
   --foreground: #1f1a17;
   --muted: #8a8078;
-  --line: #e4ddd6;
-  --placeholder: #f4f1ee;
-  --tomato: #d9483d;
-  --tomato-light: #fff1ec;
+  --line: #e6dece;
+  --placeholder: #efe8da;
+  --point: #4e8ddf;
+  --point-light: #f9efb6;
+  --danger: #d9483d;
+  --surface: #f0e9da;
+  --surface-pressed: #e6ddca;
+  --hint: #b8ad9b;
 }
 
 @theme inline {
@@ -16,8 +20,12 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-placeholder: var(--placeholder);
-  --color-tomato: var(--tomato);
-  --color-tomato-light: var(--tomato-light);
+  --color-point: var(--point);
+  --color-point-light: var(--point-light);
+  --color-danger: var(--danger);
+  --color-surface: var(--surface);
+  --color-surface-pressed: var(--surface-pressed);
+  --color-hint: var(--hint);
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo",
     "Noto Sans KR", "Malgun Gothic", sans-serif;

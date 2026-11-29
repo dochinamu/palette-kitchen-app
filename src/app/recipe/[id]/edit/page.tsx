@@ -9,7 +9,7 @@ function EditRecipeFallback() {
         <span className="text-base font-bold text-foreground">
           레시피 수정
         </span>
-        <span className="text-sm font-semibold text-tomato opacity-40">
+        <span className="text-sm font-semibold text-point opacity-40">
           저장
         </span>
       </header>

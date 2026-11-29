@@ -126,7 +126,7 @@ export function AccountSheet({
                 </p>
 
                 {errorMessage && (
-                  <p className="mt-3 rounded-xl bg-tomato-light px-3.5 py-2.5 text-xs leading-relaxed text-tomato">
+                  <p className="mt-3 rounded-xl bg-point-light px-3.5 py-2.5 text-xs leading-relaxed text-point">
                     {errorMessage}
                   </p>
                 )}
@@ -135,7 +135,7 @@ export function AccountSheet({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => void handleLinkGoogle()}
-                  className="mt-5 w-full rounded-xl bg-tomato py-3.5 text-sm font-semibold text-white disabled:opacity-40"
+                  className="mt-5 w-full rounded-xl bg-point py-3.5 text-sm font-semibold text-white disabled:opacity-40"
                 >
                   구글 계정으로 계속하기
                 </button>

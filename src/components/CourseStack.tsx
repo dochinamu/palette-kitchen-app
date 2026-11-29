@@ -66,7 +66,7 @@ export function CourseStack({ tree }: CourseStackProps) {
               className={`relative z-10 h-full w-full overflow-hidden rounded-2xl border border-line shadow-[0_2px_8px_rgba(31,26,23,0.06)] ${
                 coverImageUrl
                   ? "bg-placeholder"
-                  : "flex items-center justify-center bg-tomato-light"
+                  : "flex items-center justify-center bg-point-light"
               }`}
             >
               {coverImageUrl ? (
@@ -78,7 +78,7 @@ export function CourseStack({ tree }: CourseStackProps) {
                   className="object-cover"
                 />
               ) : (
-                <BowlIcon className="h-12 w-12 text-tomato" />
+                <BowlIcon className="h-12 w-12 text-point" />
               )}
             </div>
           </div>

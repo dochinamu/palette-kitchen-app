@@ -8,6 +8,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FolderPicker } from "@/components/FolderPicker";
@@ -92,6 +93,8 @@ export function ImportRecipeFlow() {
   } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [existingLoadedKey, setExistingLoadedKey] = useState<string | null>(null);
+  const [autoSaveJobId, setAutoSaveJobId] = useState<number | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -106,6 +109,7 @@ export function ImportRecipeFlow() {
         if (active) {
           setExistingRecipes(recipeList);
           setFolders(folderList);
+          setExistingLoadedKey(user.id);
         }
       })
       .catch((error) => {
@@ -192,6 +196,40 @@ export function ImportRecipeFlow() {
     return count;
   }, [selectedIndexes, duplicateIndexes]);
 
+  // 레시피가 하나뿐이면 고르는 화면 없이 바로 담는다. 이미 담은 레시피인지 확인한 뒤에만.
+  const shouldAutoSave =
+    step === "select" &&
+    isImportModalOpen &&
+    Boolean(user) &&
+    existingLoadedKey === user?.id &&
+    result?.mode === "input" &&
+    foundRecipes.length === 1 &&
+    selectableIndexes.length === 1;
+  const importJobId = importJob?.id ?? null;
+  const showAutoSaving =
+    step === "select" &&
+    !saveError &&
+    (shouldAutoSave || (importJobId !== null && autoSaveJobId === importJobId));
+
+  useEffect(() => {
+    if (!shouldAutoSave || importJobId === null || autoSaveJobId === importJobId) {
+      return;
+    }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) {
+        return;
+      }
+      setAutoSaveJobId(importJobId);
+      void handleSave();
+    });
+    return () => {
+      active = false;
+    };
+    // handleSave는 매 렌더마다 새로 만들어지지만, 작업 하나에 한 번만 부르면 된다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldAutoSave, importJobId, autoSaveJobId]);
+
   const allSelectableChecked =
     selectableIndexes.length > 0 &&
     selectableIndexes.every((index) => selectedIndexes.has(index));
@@ -267,7 +305,11 @@ export function ImportRecipeFlow() {
         importJob.defaultFolderId,
       );
     } else {
-      startImportInputJob(importJob.submittedInput, importJob.defaultFolderId);
+      startImportInputJob(
+        importJob.submittedInput,
+        importJob.defaultFolderId,
+        importJob.preview,
+      );
     }
   }
 
@@ -305,6 +347,14 @@ export function ImportRecipeFlow() {
       return;
     }
     setFolderOverride({ jobId: importJob.id, folderId });
+  }
+
+  // 담은 레시피에서 바로 다음 끼니를 고를 수 있게 첫 레시피 상세로 보낸다.
+  function openFirstSavedRecipe(saved: Recipe[]) {
+    const first = saved[0];
+    if (first) {
+      router.push(`/recipe/${first.id}`);
+    }
   }
 
   async function handleSave() {
@@ -346,6 +396,7 @@ export function ImportRecipeFlow() {
         });
         notifyRecipesSaved(saved);
         handleDismissFinished();
+        openFirstSavedRecipe(saved);
         return;
       }
 
@@ -371,6 +422,7 @@ export function ImportRecipeFlow() {
       });
       notifyRecipesSaved(saved);
       handleDismissFinished();
+      openFirstSavedRecipe(saved);
     } catch (error) {
       console.error("Failed to save recipes:", error);
       if (uploadedPhotoUrl) {
@@ -413,7 +465,7 @@ export function ImportRecipeFlow() {
               onSubmit={handleSubmit}
               className="mt-4 flex flex-col gap-3.5"
             >
-              <div className="flex items-start gap-2 rounded-xl border border-line bg-background px-3.5 py-2.5 focus-within:border-tomato">
+              <div className="flex items-start gap-2 rounded-xl border border-line bg-background px-3.5 py-2.5 focus-within:border-point">
                 <textarea
                   rows={3}
                   value={inputText}
@@ -425,7 +477,7 @@ export function ImportRecipeFlow() {
                 <button
                   type="button"
                   onClick={handlePaste}
-                  className="mt-0.5 shrink-0 text-sm font-semibold text-tomato"
+                  className="mt-0.5 shrink-0 text-sm font-semibold text-point"
                 >
                   붙여넣기
                 </button>
@@ -434,7 +486,7 @@ export function ImportRecipeFlow() {
               <button
                 type="submit"
                 disabled={!inputText.trim()}
-                className="w-full rounded-xl bg-tomato py-3.5 text-[15px] font-semibold text-white transition-opacity disabled:opacity-40"
+                className="w-full rounded-xl bg-point py-3.5 text-[15px] font-semibold text-white transition-opacity disabled:opacity-40"
               >
                 레시피 읽기
               </button>
@@ -476,7 +528,7 @@ export function ImportRecipeFlow() {
         </div>
       )}
 
-      {step === "reading" && importJob && (
+      {(step === "reading" || showAutoSaving) && importJob && (
         <div className="fixed inset-0 z-40 flex justify-center bg-background">
           <div className="flex h-full w-full max-w-[430px] flex-col bg-background">
             <header className="flex items-center px-5 py-4">
@@ -490,19 +542,41 @@ export function ImportRecipeFlow() {
             </header>
 
             <main className="flex flex-1 flex-col items-center justify-center px-7 pb-20 text-center">
+              {importJob.preview && (
+                <div className="relative mb-7 aspect-video w-full overflow-hidden rounded-2xl bg-placeholder">
+                  <Image
+                    src={importJob.preview.thumbnailUrl}
+                    alt=""
+                    fill
+                    sizes="(max-width: 430px) 100vw, 380px"
+                    className="object-cover"
+                    priority
+                  />
+                </div>
+              )}
               <h2 className="text-lg font-bold tracking-tight text-foreground">
-                레시피를 읽고 있어요
+                {showAutoSaving ? "레시피를 담고 있어요" : "레시피를 읽고 있어요"}
               </h2>
 
               <div className="mt-6 h-2 w-full overflow-hidden rounded-full bg-placeholder">
                 <div
-                  className="h-full rounded-full bg-tomato transition-[width] duration-150 ease-out"
-                  style={{ width: `${Math.round(importJob.progress)}%` }}
+                  className="h-full rounded-full bg-point transition-[width] duration-150 ease-out"
+                  style={{
+                    width: `${showAutoSaving ? 100 : Math.round(importJob.progress)}%`,
+                  }}
                 />
               </div>
 
-              <p className="mt-4 w-full truncate text-xs text-muted">
-                {importJob.mode === "image"
+              <p
+                className={`mt-4 w-full text-muted ${
+                  importJob.preview
+                    ? "line-clamp-2 text-sm leading-snug"
+                    : "truncate text-xs"
+                }`}
+              >
+                {importJob.preview
+                  ? importJob.preview.title
+                  : importJob.mode === "image"
                   ? `사진 ${importJob.selectedImageFiles.length}장`
                   : looksLikeUrl(importJob.submittedInput)
                     ? importJob.submittedInput
@@ -550,7 +624,7 @@ export function ImportRecipeFlow() {
                   <button
                     type="button"
                     onClick={() => imageInputRef.current?.click()}
-                    className="w-full rounded-xl bg-tomato py-3.5 text-[15px] font-semibold text-white"
+                    className="w-full rounded-xl bg-point py-3.5 text-[15px] font-semibold text-white"
                   >
                     사진으로 추가
                   </button>
@@ -561,7 +635,7 @@ export function ImportRecipeFlow() {
                   className={`w-full rounded-xl py-3.5 text-[15px] font-semibold ${
                     SHOW_EXTRA_INPUTS && importJob.suggestPhotoOnError
                       ? "border border-line bg-background text-foreground"
-                      : "bg-tomato text-white"
+                      : "bg-point text-white"
                   }`}
                 >
                   다시 시도
@@ -579,7 +653,7 @@ export function ImportRecipeFlow() {
         </div>
       )}
 
-      {step === "select" && importJob && (
+      {step === "select" && !showAutoSaving && importJob && (
         <div className="fixed inset-0 z-40 flex justify-center bg-background">
           <div className="flex h-full w-full max-w-[430px] flex-col bg-background">
             <header className="flex items-center px-4 pt-4 pb-2">
@@ -622,7 +696,7 @@ export function ImportRecipeFlow() {
                   <span
                     className={`flex h-5 w-5 items-center justify-center rounded-md border transition-colors ${
                       allSelectableChecked
-                        ? "border-tomato bg-tomato text-white"
+                        ? "border-point bg-point text-white"
                         : "border-line bg-background text-transparent"
                     }`}
                   >
@@ -660,7 +734,7 @@ export function ImportRecipeFlow() {
                             isDuplicate
                               ? "border-line bg-placeholder text-muted"
                               : isChecked
-                                ? "border-tomato bg-tomato text-white"
+                                ? "border-point bg-point text-white"
                                 : "border-line bg-background text-transparent"
                           }`}
                         >
@@ -704,7 +778,7 @@ export function ImportRecipeFlow() {
               </div>
               )}
               {saveError && (
-                <p className="mb-2.5 text-center text-xs text-tomato">
+                <p className="mb-2.5 text-center text-xs text-point">
                   {saveError}
                 </p>
               )}
@@ -712,7 +786,7 @@ export function ImportRecipeFlow() {
                 type="button"
                 onClick={() => void handleSave()}
                 disabled={selectedCount === 0 || isSaving}
-                className="w-full rounded-xl bg-tomato py-3.5 text-[15px] font-semibold text-white transition-opacity disabled:opacity-40"
+                className="w-full rounded-xl bg-point py-3.5 text-[15px] font-semibold text-white transition-opacity disabled:opacity-40"
               >
                 저장
               </button>

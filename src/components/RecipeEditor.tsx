@@ -141,7 +141,7 @@ function SortableIngredientRow({
         onChange={(event) => onChange(item.id, "name", event.target.value)}
         placeholder="재료"
         disabled={disabled}
-        className="min-w-0 flex-1 rounded-xl border border-line bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+        className="min-w-0 flex-1 rounded-xl border border-line bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-point focus:outline-none"
       />
 
       <input
@@ -150,7 +150,7 @@ function SortableIngredientRow({
         onChange={(event) => onChange(item.id, "amount", event.target.value)}
         placeholder="양"
         disabled={disabled}
-        className="w-20 shrink-0 rounded-xl border border-line bg-background px-2.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+        className="w-20 shrink-0 rounded-xl border border-line bg-background px-2.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-point focus:outline-none"
       />
 
       <button
@@ -214,7 +214,7 @@ function SortableStepRow({
         <GripIcon className="h-4 w-4" />
       </button>
 
-      <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+      <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
         {index + 1}
       </span>
 
@@ -224,7 +224,7 @@ function SortableStepRow({
         onChange={(event) => onChange(step.id, event.target.value)}
         placeholder="단계 설명"
         disabled={disabled}
-        className="min-w-0 flex-1 resize-y rounded-xl border border-line bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+        className="min-w-0 flex-1 resize-y rounded-xl border border-line bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-point focus:outline-none"
       />
 
       <button
@@ -535,7 +535,7 @@ function RecipeEditorForm({
           type="button"
           onClick={() => void handleSave()}
           disabled={!canSave}
-          className="px-1 py-1 text-sm font-semibold text-tomato transition-opacity disabled:opacity-40"
+          className="px-1 py-1 text-sm font-semibold text-point transition-opacity disabled:opacity-40"
         >
           저장
         </button>
@@ -590,7 +590,7 @@ function RecipeEditorForm({
         )}
 
         {errorMessage && (
-          <p className="mt-3 text-xs text-tomato">{errorMessage}</p>
+          <p className="mt-3 text-xs text-danger">{errorMessage}</p>
         )}
 
         <div className="mt-5">
@@ -600,7 +600,7 @@ function RecipeEditorForm({
             onChange={(event) => setName(event.target.value)}
             placeholder="레시피 이름"
             disabled={isSaving}
-            className="w-full rounded-xl border border-line bg-background px-3.5 py-3 text-base font-medium text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+            className="w-full rounded-xl border border-line bg-background px-3.5 py-3 text-base font-medium text-foreground placeholder:text-muted focus:border-point focus:outline-none"
           />
         </div>
 
@@ -649,7 +649,7 @@ function RecipeEditorForm({
             type="button"
             onClick={handleAddIngredient}
             disabled={isSaving}
-            className="mt-3 text-sm font-semibold text-tomato"
+            className="mt-3 text-sm font-semibold text-point"
           >
             재료 추가
           </button>
@@ -689,7 +689,7 @@ function RecipeEditorForm({
             type="button"
             onClick={handleAddStep}
             disabled={isSaving}
-            className="mt-3 text-sm font-semibold text-tomato"
+            className="mt-3 text-sm font-semibold text-point"
           >
             단계 추가
           </button>
@@ -759,7 +759,7 @@ export function EditRecipeEditor() {
           <span className="text-base font-bold text-foreground">
             레시피 수정
           </span>
-          <span className="text-sm font-semibold text-tomato opacity-40">
+          <span className="text-sm font-semibold text-point opacity-40">
             저장
           </span>
         </header>

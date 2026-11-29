@@ -121,7 +121,7 @@ export function FolderPicker({
           onClick={() => onChange(null)}
           className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors disabled:opacity-40 ${
             value === null
-              ? "border-tomato bg-tomato font-semibold text-white"
+              ? "border-point bg-point font-semibold text-white"
               : "border-line bg-background font-medium text-foreground"
           }`}
         >
@@ -138,7 +138,7 @@ export function FolderPicker({
               onClick={() => onChange(folder.id)}
               className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors disabled:opacity-40 ${
                 isSelected
-                  ? "border-tomato bg-tomato font-semibold text-white"
+                  ? "border-point bg-point font-semibold text-white"
                   : "border-line bg-background font-medium text-foreground"
               }`}
             >
@@ -148,7 +148,7 @@ export function FolderPicker({
         })}
 
         {isAdding ? (
-          <div className="flex shrink-0 items-center gap-1 rounded-full border border-tomato bg-background py-0.5 pr-1 pl-3">
+          <div className="flex shrink-0 items-center gap-1 rounded-full border border-point bg-background py-0.5 pr-1 pl-3">
             <input
               ref={inputRef}
               type="text"
@@ -163,7 +163,7 @@ export function FolderPicker({
               type="button"
               disabled={disabled || isCreating}
               onClick={() => void handleConfirmNewFolder()}
-              className="rounded-full bg-tomato px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40"
+              className="rounded-full bg-point px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40"
             >
               저장
             </button>

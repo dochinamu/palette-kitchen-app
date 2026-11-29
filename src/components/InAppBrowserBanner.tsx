@@ -60,7 +60,7 @@ export function InAppBrowserBanner() {
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-line bg-tomato-light px-4 py-2.5">
+    <div className="flex items-center justify-between gap-3 border-b border-line bg-point-light px-4 py-2.5">
       <p className="min-w-0 flex-1 text-xs leading-snug text-foreground">
         이 앱 안에서 담은 레시피는 나중에 사라질 수 있어요. 사파리나 크롬에서 열어 주세요.
       </p>
@@ -69,7 +69,7 @@ export function InAppBrowserBanner() {
         <button
           type="button"
           onClick={handleOpenInChrome}
-          className="shrink-0 rounded-full bg-tomato px-3 py-1.5 text-xs font-semibold text-white"
+          className="shrink-0 rounded-full bg-point px-3 py-1.5 text-xs font-semibold text-white"
         >
           크롬으로 열기
         </button>
@@ -79,7 +79,7 @@ export function InAppBrowserBanner() {
         <button
           type="button"
           onClick={() => void handleCopyUrl()}
-          className="shrink-0 rounded-full bg-tomato px-3 py-1.5 text-xs font-semibold text-white"
+          className="shrink-0 rounded-full bg-point px-3 py-1.5 text-xs font-semibold text-white"
         >
           {copied ? "복사했어요" : "주소 복사"}
         </button>

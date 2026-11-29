@@ -276,7 +276,7 @@ export function FolderDetailView() {
               <button
                 type="button"
                 onClick={handleOpenDelete}
-                className="w-full py-3.5 text-center text-[15px] font-medium text-tomato"
+                className="w-full py-3.5 text-center text-[15px] font-medium text-point"
               >
                 폴더 삭제
               </button>
@@ -317,7 +317,7 @@ export function FolderDetailView() {
                 placeholder="폴더 이름"
                 autoFocus
                 disabled={isRenaming}
-                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-point focus:outline-none"
               />
 
               <div className="mt-4 flex gap-2.5">
@@ -332,7 +332,7 @@ export function FolderDetailView() {
                 <button
                   type="submit"
                   disabled={!renameValue.trim() || isRenaming}
-                  className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+                  className="flex-1 rounded-xl bg-point py-3 text-sm font-semibold text-white disabled:opacity-40"
                 >
                   저장
                 </button>
@@ -374,7 +374,7 @@ export function FolderDetailView() {
                 type="button"
                 disabled={isDeleting}
                 onClick={() => void handleConfirmDelete()}
-                className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+                className="flex-1 rounded-xl bg-point py-3 text-sm font-semibold text-white disabled:opacity-40"
               >
                 삭제
               </button>

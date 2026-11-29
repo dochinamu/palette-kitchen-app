@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "팔레트키친",
     start_url: "/",
     display: "standalone",
-    background_color: "#FFFFFF",
-    theme_color: "#FFFFFF",
+    background_color: "#F9F5EC",
+    theme_color: "#F9F5EC",
     icons: [
       {
         src: "/icon-192.png",

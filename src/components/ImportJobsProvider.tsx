@@ -49,11 +49,18 @@ export type BackgroundImportResult =
       data: ReadImageRecipesResponse;
     };
 
+/** 앱이 대신 골라 준 영상을 읽는 동안 보여 줄 제목과 썸네일 */
+export interface ImportPreview {
+  title: string;
+  thumbnailUrl: string;
+}
+
 export interface BackgroundImportJob {
   id: number;
   startedAt: number;
   mode: BackgroundImportMode;
   submittedInput: string;
+  preview: ImportPreview | null;
   selectedImageFiles: File[];
   defaultFolderId: string | null;
   status: BackgroundImportStatus;
@@ -114,6 +121,7 @@ interface ImportJobsContextValue {
   startImportInputJob: (
     rawInput: string,
     defaultFolderId?: string | null,
+    preview?: ImportPreview | null,
   ) => void;
   startImportImagesJob: (
     files: File[],
@@ -383,7 +391,11 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
   );
 
   const startImportInputJob = useCallback(
-    (rawInput: string, defaultFolderId?: string | null) => {
+    (
+      rawInput: string,
+      defaultFolderId?: string | null,
+      preview?: ImportPreview | null,
+    ) => {
       const trimmed = rawInput.trim();
       if (!trimmed) {
         return;
@@ -405,6 +417,7 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
         startedAt: Date.now(),
         mode: "input",
         submittedInput: trimmed,
+        preview: preview ?? null,
         selectedImageFiles: [],
         defaultFolderId: folderId ?? null,
         status: "reading",
@@ -530,6 +543,7 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
         startedAt: Date.now(),
         mode: "image",
         submittedInput: "",
+        preview: null,
         selectedImageFiles: picked,
         defaultFolderId: folderId ?? null,
         status: "reading",

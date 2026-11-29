@@ -57,12 +57,12 @@ export function CourseSequence({
                 router.replace(href);
               }}
               className={`flex items-center gap-3 px-3 py-2.5 ${
-                isCurrent ? "bg-tomato-light" : "bg-background"
+                isCurrent ? "bg-point-light" : "bg-background"
               }`}
             >
               <span
                 className={`w-7 shrink-0 text-xs font-semibold ${
-                  isCurrent ? "text-tomato" : "text-muted"
+                  isCurrent ? "text-point" : "text-muted"
                 }`}
               >
                 {meal.mealNumber}끼
@@ -72,7 +72,7 @@ export function CourseSequence({
                 className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-lg ${
                   imageUrl
                     ? "bg-placeholder"
-                    : "flex items-center justify-center bg-tomato-light"
+                    : "flex items-center justify-center bg-point-light"
                 }`}
               >
                 {imageUrl ? (
@@ -84,7 +84,7 @@ export function CourseSequence({
                     className="object-cover"
                   />
                 ) : (
-                  <BowlIcon className="h-5 w-5 text-tomato" />
+                  <BowlIcon className="h-5 w-5 text-point" />
                 )}
               </div>
 

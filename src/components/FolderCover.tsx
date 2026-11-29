@@ -28,8 +28,8 @@ export function FolderCover({ recipes }: FolderCoverProps) {
 
   if (images.length === 0) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-line bg-tomato-light">
-        <BowlIcon className="h-11 w-11 text-tomato" />
+      <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-line bg-point-light">
+        <BowlIcon className="h-11 w-11 text-point" />
       </div>
     );
   }

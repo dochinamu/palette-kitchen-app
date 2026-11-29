@@ -128,7 +128,7 @@ export function HomeScreenGuideView() {
         {isAndroidDevice ? (
           <ol className="mt-7 flex flex-col gap-5">
             <li className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
                 1
               </span>
               <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground">
@@ -136,7 +136,7 @@ export function HomeScreenGuideView() {
               </p>
             </li>
             <li className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
                 2
               </span>
               <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground">
@@ -147,7 +147,7 @@ export function HomeScreenGuideView() {
         ) : (
           <ol className="mt-7 flex flex-col gap-5">
             <li className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
                 1
               </span>
               <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground">
@@ -156,7 +156,7 @@ export function HomeScreenGuideView() {
             </li>
             <li className="flex flex-col">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
                   2
                 </span>
                 <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground">
@@ -175,7 +175,7 @@ export function HomeScreenGuideView() {
               </div>
             </li>
             <li className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tomato-light text-xs font-bold text-tomato">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
                 3
               </span>
               <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground">
@@ -199,7 +199,7 @@ export function HomeScreenGuideView() {
                 type="button"
                 disabled={isLinking}
                 onClick={() => void handleLinkGoogle()}
-                className="mt-3.5 w-full rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-50"
+                className="mt-3.5 w-full rounded-xl bg-point py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
                 구글 계정으로 계속하기
               </button>

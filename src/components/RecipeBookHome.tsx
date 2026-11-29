@@ -353,7 +353,7 @@ export function RecipeBookHome() {
       <header className="px-5 pt-7 pb-4">
         <div className="flex items-center justify-between gap-3">
           <h1
-            className={`${fredoka.className} text-[30px] leading-tight font-semibold tracking-tight text-[#D9483D]`}
+            className={`${fredoka.className} text-[30px] leading-tight font-semibold tracking-tight text-point`}
           >
             Palette Kitchen
           </h1>
@@ -452,7 +452,7 @@ export function RecipeBookHome() {
           >
             전체
             {activeTab === "all" && (
-              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-tomato" />
+              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-point" />
             )}
           </button>
 
@@ -467,7 +467,7 @@ export function RecipeBookHome() {
           >
             코스
             {activeTab === "courses" && (
-              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-tomato" />
+              <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-point" />
             )}
           </button>
         </nav>
@@ -654,12 +654,12 @@ export function RecipeBookHome() {
                 }}
                 className="group flex min-w-0 flex-col text-left"
               >
-                <div className="flex aspect-square w-full items-center justify-center rounded-2xl border-[1.5px] border-tomato bg-background transition-colors group-active:bg-tomato-light">
+                <div className="flex aspect-square w-full items-center justify-center rounded-2xl border-[1.5px] border-point bg-background transition-colors group-active:bg-point-light">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
                     xmlns="http://www.w3.org/2000/svg"
-                    className="h-8 w-8 text-tomato"
+                    className="h-8 w-8 text-point"
                     aria-hidden="true"
                   >
                     <path
@@ -764,7 +764,7 @@ export function RecipeBookHome() {
                 placeholder="폴더 이름"
                 autoFocus
                 disabled={isCreatingFolder}
-                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-tomato focus:outline-none"
+                className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-point focus:outline-none"
               />
 
               <div className="mt-4 flex gap-2.5">
@@ -779,7 +779,7 @@ export function RecipeBookHome() {
                 <button
                   type="submit"
                   disabled={!newFolderName.trim() || isCreatingFolder}
-                  className="flex-1 rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-40"
+                  className="flex-1 rounded-xl bg-point py-3 text-sm font-semibold text-white disabled:opacity-40"
                 >
                   저장
                 </button>

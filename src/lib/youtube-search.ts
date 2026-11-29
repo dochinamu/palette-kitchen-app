@@ -6,6 +6,11 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const MIN_VIEW_COUNT = 10_000;
 const MAX_DURATION_SECONDS = 30 * 60;
 
+export type YouTubeMenuListResult =
+  | { ok: true; videos: CourseVideo[]; quotaExceeded: false }
+  | { ok: false; videos: []; quotaExceeded: true }
+  | { ok: false; videos: []; quotaExceeded: false; error: string };
+
 export type YouTubeMenuSearchResult =
   | { ok: true; video: CourseVideo | null; quotaExceeded: false }
   | { ok: false; video: null; quotaExceeded: true }
@@ -141,26 +146,42 @@ async function fetchJsonWithTimeout(url: string): Promise<{
   }
 }
 
-export async function searchTopYouTubeRecipeVideo(
+const SEARCH_ERROR_MESSAGE = "유튜브 영상을 찾는 중 문제가 생겼어요";
+
+interface SearchVideosOptions {
+  /** 검색 API에서 받아 올 후보 수 */
+  candidateCount: number;
+  /** 퍼가기(앱 안 재생)가 되는 영상만 받을지 */
+  embeddableOnly: boolean;
+}
+
+/**
+ * 메뉴 이름으로 유튜브 레시피 영상을 찾고, 조회수와 길이 조건을 넘는 영상만
+ * 조회수가 많은 순서로 돌려준다.
+ */
+async function searchQualifiedRecipeVideos(
   menuName: string,
-): Promise<YouTubeMenuSearchResult> {
+  options: SearchVideosOptions,
+): Promise<YouTubeMenuListResult> {
   const apiKey = getYouTubeApiKey();
   const trimmedMenu = menuName.trim();
   if (!trimmedMenu) {
-    return { ok: true, video: null, quotaExceeded: false };
+    return { ok: true, videos: [], quotaExceeded: false };
   }
 
   const searchParams = new URLSearchParams({
     part: "snippet",
     type: "video",
-    videoEmbeddable: "true",
-    maxResults: "5",
+    maxResults: String(options.candidateCount),
     regionCode: "KR",
     relevanceLanguage: "ko",
     safeSearch: "moderate",
     q: `${trimmedMenu} 레시피`,
     key: apiKey,
   });
+  if (options.embeddableOnly) {
+    searchParams.set("videoEmbeddable", "true");
+  }
 
   let searchResponse;
   try {
@@ -169,31 +190,21 @@ export async function searchTopYouTubeRecipeVideo(
     );
   } catch (error) {
     console.error("[youtube-search] search request failed:", error);
-    return {
-      ok: false,
-      video: null,
-      quotaExceeded: false,
-      error: "유튜브 영상을 찾는 중 문제가 생겼어요",
-    };
+    return { ok: false, videos: [], quotaExceeded: false, error: SEARCH_ERROR_MESSAGE };
   }
 
   if (!searchResponse.ok) {
     const errorPayload = searchResponse.data as YouTubeErrorPayload | null;
     if (isQuotaExceededResponse(searchResponse.status, errorPayload)) {
       console.warn("[youtube-search] YouTube API quota exceeded during search");
-      return { ok: false, video: null, quotaExceeded: true };
+      return { ok: false, videos: [], quotaExceeded: true };
     }
 
     console.error("[youtube-search] search API error:", {
       status: searchResponse.status,
       error: errorPayload?.error?.message,
     });
-    return {
-      ok: false,
-      video: null,
-      quotaExceeded: false,
-      error: "유튜브 영상을 찾는 중 문제가 생겼어요",
-    };
+    return { ok: false, videos: [], quotaExceeded: false, error: SEARCH_ERROR_MESSAGE };
   }
 
   const searchPayload = searchResponse.data as YouTubeSearchResponse | null;
@@ -233,7 +244,7 @@ export async function searchTopYouTubeRecipeVideo(
   }
 
   if (snippetById.size === 0) {
-    return { ok: true, video: null, quotaExceeded: false };
+    return { ok: true, videos: [], quotaExceeded: false };
   }
 
   const videoIds = Array.from(snippetById.keys());
@@ -250,31 +261,21 @@ export async function searchTopYouTubeRecipeVideo(
     );
   } catch (error) {
     console.error("[youtube-search] videos request failed:", error);
-    return {
-      ok: false,
-      video: null,
-      quotaExceeded: false,
-      error: "유튜브 영상을 찾는 중 문제가 생겼어요",
-    };
+    return { ok: false, videos: [], quotaExceeded: false, error: SEARCH_ERROR_MESSAGE };
   }
 
   if (!videosResponse.ok) {
     const errorPayload = videosResponse.data as YouTubeErrorPayload | null;
     if (isQuotaExceededResponse(videosResponse.status, errorPayload)) {
       console.warn("[youtube-search] YouTube API quota exceeded during videos");
-      return { ok: false, video: null, quotaExceeded: true };
+      return { ok: false, videos: [], quotaExceeded: true };
     }
 
     console.error("[youtube-search] videos API error:", {
       status: videosResponse.status,
       error: errorPayload?.error?.message,
     });
-    return {
-      ok: false,
-      video: null,
-      quotaExceeded: false,
-      error: "유튜브 영상을 찾는 중 문제가 생겼어요",
-    };
+    return { ok: false, videos: [], quotaExceeded: false, error: SEARCH_ERROR_MESSAGE };
   }
 
   const videosPayload = videosResponse.data as YouTubeVideosResponse | null;
@@ -282,7 +283,7 @@ export async function searchTopYouTubeRecipeVideo(
     ? videosPayload.items
     : [];
 
-  let bestVideo: CourseVideo | null = null;
+  const videos: CourseVideo[] = [];
 
   for (const item of detailItems) {
     const videoId = item.id?.trim();
@@ -307,19 +308,50 @@ export async function searchTopYouTubeRecipeVideo(
       continue;
     }
 
-    if (!bestVideo || viewCount > bestVideo.view_count) {
-      bestVideo = {
-        video_id: videoId,
-        title: snippet.title,
-        channel_title: snippet.channelTitle,
-        thumbnail_url: snippet.thumbnailUrl,
-        view_count: viewCount,
-        url: `https://www.youtube.com/watch?v=${videoId}`,
-      };
-    }
+    videos.push({
+      video_id: videoId,
+      title: snippet.title,
+      channel_title: snippet.channelTitle,
+      thumbnail_url: snippet.thumbnailUrl,
+      view_count: viewCount,
+      url: `https://www.youtube.com/watch?v=${videoId}`,
+    });
   }
 
-  return { ok: true, video: bestVideo, quotaExceeded: false };
+  videos.sort((a, b) => b.view_count - a.view_count);
+  return { ok: true, videos, quotaExceeded: false };
+}
+
+export async function searchTopYouTubeRecipeVideo(
+  menuName: string,
+): Promise<YouTubeMenuSearchResult> {
+  const result = await searchQualifiedRecipeVideos(menuName, {
+    candidateCount: 5,
+    embeddableOnly: true,
+  });
+
+  if (result.ok) {
+    return { ok: true, video: result.videos[0] ?? null, quotaExceeded: false };
+  }
+  if (result.quotaExceeded) {
+    return { ok: false, video: null, quotaExceeded: true };
+  }
+  return { ok: false, video: null, quotaExceeded: false, error: result.error };
+}
+
+/** 홈에서 메뉴 이름을 쓴 사람에게 보여 줄 영상 목록 */
+export async function searchYouTubeRecipeVideos(
+  menuName: string,
+  limit: number,
+): Promise<YouTubeMenuListResult> {
+  const result = await searchQualifiedRecipeVideos(menuName, {
+    candidateCount: 12,
+    embeddableOnly: true,
+  });
+  if (!result.ok) {
+    return result;
+  }
+  return { ok: true, videos: result.videos.slice(0, limit), quotaExceeded: false };
 }
 
 /**

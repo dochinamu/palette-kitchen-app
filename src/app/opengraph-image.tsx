@@ -25,7 +25,7 @@ export default async function Image() {
         style={{
           width: "100%",
           height: "100%",
-          backgroundColor: "#FFFFFF",
+          backgroundColor: "#F9F5EC",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -60,7 +60,7 @@ export default async function Image() {
               fontFamily: "Fredoka",
               fontWeight: 600,
               fontSize: 44,
-              color: "#D9483D",
+              color: "#4e8ddf",
               letterSpacing: "-0.01em",
             }}
           >
@@ -91,7 +91,7 @@ export default async function Image() {
             />
             <path
               d="M10 30h44c-1.5 13-10.5 21-22 21S11.5 43 10 30z"
-              fill="#2c48b5"
+              fill="#4e8ddf"
             />
             <path
               d="M16 36c6 3 26 3 32 0"
@@ -102,7 +102,7 @@ export default async function Image() {
             />
             <path
               d="M26 52h12"
-              stroke="#2c48b5"
+              stroke="#4e8ddf"
               strokeWidth="4"
               strokeLinecap="round"
             />

@@ -43,7 +43,7 @@ export function RecipeCover({
       className={`relative ${aspectClassName} w-full overflow-hidden ${roundedClassName} border border-line ${
         imageUrl
           ? "bg-placeholder"
-          : "flex items-center justify-center bg-tomato-light"
+          : "flex items-center justify-center bg-point-light"
       }`}
     >
       {imageUrl ? (
@@ -55,7 +55,7 @@ export function RecipeCover({
           className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
         />
       ) : (
-        <BowlIcon className={`${iconClassName} text-tomato`} />
+        <BowlIcon className={`${iconClassName} text-point`} />
       )}
     </div>
   );
