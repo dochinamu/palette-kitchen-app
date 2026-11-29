@@ -11,7 +11,7 @@ import {
   subscribeBrowserEnv,
 } from "@/lib/browser-env";
 import {
-  linkGoogleAccount,
+  continueWithGoogle,
   signOutToAnonymousSession,
 } from "@/lib/supabase";
 
@@ -59,7 +59,7 @@ export function AccountSheet({
     setIsSubmitting(true);
     onErrorMessageChange?.("");
     try {
-      await linkGoogleAccount(window.location.href);
+      await continueWithGoogle(window.location.href);
     } catch (error) {
       console.error("Failed to link Google account:", error);
       onErrorMessageChange?.(withErrorDetail("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.", error));

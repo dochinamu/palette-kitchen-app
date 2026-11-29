@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { prepareMergeTicket } from "@/lib/account-merge";
 import { pushAuthDebug } from "@/lib/auth-debug";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -78,6 +79,17 @@ function toCleanRedirect(href: string): string {
   } catch {
     return href;
   }
+}
+
+// 구글 화면을 한 번만 거치게: 비회원으로 담은 레시피는 표를 받아 두었다가
+// 로그인한 뒤 구글 계정으로 옮긴다(처음 로그인이든 다른 기기에서 이미 쓰던 계정이든 같다).
+export async function continueWithGoogle(redirectTo: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured");
+  }
+  await prepareMergeTicket(supabase);
+  await signInWithGoogleAccount(redirectTo);
 }
 
 export async function linkGoogleAccount(redirectTo: string): Promise<void> {

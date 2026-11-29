@@ -13,7 +13,7 @@ import {
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { parseOAuthErrorFromUrl, withErrorDetail } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
-import { linkGoogleAccount } from "@/lib/supabase";
+import { continueWithGoogle } from "@/lib/supabase";
 
 export function HomeScreenGuideView() {
   const router = useRouter();
@@ -81,7 +81,7 @@ export function HomeScreenGuideView() {
     setIsLinking(true);
     setAccountErrorMessage("");
     try {
-      await linkGoogleAccount(window.location.href);
+      await continueWithGoogle(window.location.href);
     } catch (error) {
       console.error("Failed to link Google identity:", error);
       setAccountErrorMessage(withErrorDetail("구글 계정을 연결하지 못했어요. 다시 시도해 주세요.", error));
