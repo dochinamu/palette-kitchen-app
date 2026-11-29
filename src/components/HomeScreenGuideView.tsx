@@ -201,7 +201,7 @@ export function HomeScreenGuideView() {
                 onClick={() => void handleLinkGoogle()}
                 className="mt-3.5 w-full rounded-xl bg-tomato py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
-                구글 계정 연결하기
+                구글 계정으로 계속하기
               </button>
             )}
           </div>

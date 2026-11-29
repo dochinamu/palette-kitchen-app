@@ -9,7 +9,12 @@ import {
 } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getInAppBrowser } from "@/lib/browser-env";
-import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
+import { getIdentityAlreadyExistsCleanHref } from "@/lib/oauth-error";
+import {
+  ensureAnonymousSession,
+  getSupabaseClient,
+  signInWithGoogleAccount,
+} from "@/lib/supabase";
 
 interface AuthContextValue {
   user: User | null;
@@ -40,6 +45,14 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
 
     if (!supabase) {
       return;
+    }
+
+    const switchHref = getIdentityAlreadyExistsCleanHref(window.location.href);
+    if (switchHref) {
+      signInWithGoogleAccount(switchHref).catch((error) => {
+        console.error("Failed to sign in with existing Google account:", error);
+        window.history.replaceState(null, "", switchHref);
+      });
     }
 
     const {

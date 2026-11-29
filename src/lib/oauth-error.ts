@@ -21,6 +21,31 @@ export function withErrorDetail(message: string, error: unknown): string {
   return appendDetail(message, detail);
 }
 
+// 다른 기기에서 이미 연결한 구글 계정이면 연결 대신 그 계정으로 들어간다.
+// 그런 경우면 에러 파라미터를 지운 주소를 돌려준다.
+export function getIdentityAlreadyExistsCleanHref(href: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  const rawHash = url.hash.startsWith("#") ? url.hash.slice(1) : url.hash;
+  const hashParams = new URLSearchParams(rawHash);
+  const code =
+    url.searchParams.get("error_code") || hashParams.get("error_code");
+  if (code !== "identity_already_exists") {
+    return null;
+  }
+  for (const key of OAUTH_ERROR_KEYS) {
+    url.searchParams.delete(key);
+    hashParams.delete(key);
+  }
+  const nextSearch = url.searchParams.toString();
+  const nextHash = hashParams.toString();
+  return `${url.origin}${url.pathname}${nextSearch ? `?${nextSearch}` : ""}${nextHash ? `#${nextHash}` : ""}`;
+}
+
 export function parseOAuthErrorFromUrl(href: string): OAuthCallbackError | null {
   let url: URL;
   try {
@@ -48,7 +73,7 @@ export function parseOAuthErrorFromUrl(href: string): OAuthCallbackError | null 
       hashErrorDescription,
   );
 
-  if (!hasError) {
+  if (!hasError || errorCode === "identity_already_exists") {
     return null;
   }
 
