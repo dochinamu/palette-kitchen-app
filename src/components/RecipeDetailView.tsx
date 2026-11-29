@@ -6,13 +6,10 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
-import {
-  getCourseCardJobKey,
-  useImportJobs,
-} from "@/components/ImportJobsProvider";
+import { useImportJobs } from "@/components/ImportJobsProvider";
 import { findCourseTreeForRecipe, flattenCourseTree } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
-import { markReplace, navigateBackOrFallback } from "@/lib/navigation-history";
+import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
 import {
   deleteUserRecipe,
@@ -82,11 +79,9 @@ export function RecipeDetailView() {
   const { user, isReady } = useAuth();
   const {
     courseMenuJobs,
-    courseCardJobs,
     recipesRevision,
     foldersRevision,
     startCourseMenuJob,
-    startCourseCardJob,
   } = useImportJobs();
   const recipeId = typeof params?.id === "string" ? params.id : "";
   const searchParams = useSearchParams();
@@ -224,6 +219,24 @@ export function RecipeDetailView() {
       null
     );
   }, [courseTree, recipe]);
+
+  // 이 레시피가 들어 있는 코스. 이어 먹기로 다음 끼니를 찾아 두기만 했어도 코스로 본다.
+  const courseLink = useMemo(() => {
+    if (!recipe) {
+      return null;
+    }
+    if (courseTree && courseMeal) {
+      return {
+        rootId: courseTree.root.recipe.id,
+        rootName: courseTree.root.recipe.name ?? "",
+        mealNumber: courseMeal.mealNumber,
+      };
+    }
+    if (courseMenus.length > 0) {
+      return { rootId: recipe.id, rootName: recipe.name ?? "", mealNumber: 1 };
+    }
+    return null;
+  }, [recipe, courseTree, courseMeal, courseMenus]);
 
   function handleBack() {
     navigateBackOrFallback(router, "/");
@@ -547,49 +560,22 @@ export function RecipeDetailView() {
           )}
         </div>
 
-        {courseTree && courseMeal && (
+        {courseLink && (
           <Link
-            href={`/course/${courseTree.root.recipe.id}`}
+            href={`/course/${courseLink.rootId}`}
             className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm text-foreground active:bg-surface"
           >
             <span className="min-w-0 truncate">
-              <span className="font-semibold">{courseTree.root.recipe.name} 코스</span>
-              <span className="text-muted"> {courseMeal.mealNumber}끼째</span>
+              <span className="font-semibold">{courseLink.rootName} 코스</span>
+              <span className="text-muted"> {courseLink.mealNumber}끼째</span>
             </span>
             <span className="shrink-0 text-muted">코스 보기</span>
           </Link>
         )}
 
-        {recipe.ingredients.length > 0 && (
+        {recipe.ingredients.length > 0 && courseMenus.length === 0 && (
           <section className="mt-6">
-            {courseMenus.length > 0 ? (
-              <button
-                type="button"
-                onClick={() =>
-                  document
-                    .getElementById("next-meals")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                }
-                className="flex w-full items-center justify-between rounded-xl bg-surface px-4 py-3 text-left text-sm font-semibold text-foreground active:bg-surface-pressed"
-              >
-                <span>이 재료로 이어 먹을 다음 끼니 보기</span>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-4 w-4 shrink-0 text-hint"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M6 9L12 15L18 9"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-            ) : isCourseMenuLoading ? (
+            {isCourseMenuLoading ? (
               <div className="rounded-xl bg-point-light px-4 py-4 text-center">
                 <p className="text-sm font-semibold text-point">
                   다음 끼니 메뉴를 찾고 있어요
@@ -616,7 +602,7 @@ export function RecipeDetailView() {
                   }
                   className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-point transition-opacity active:opacity-80"
                 >
-                  이 재료로 다음 끼니 차리기
+                  이 재료로 다른 메뉴 담기
                 </button>
                 {courseMenuError && (
                   <p className="mt-2 text-center text-xs text-point">
@@ -671,142 +657,6 @@ export function RecipeDetailView() {
             ))}
           </ol>
         </section>
-
-        {courseMenus.length > 0 && (
-          <section id="next-meals" className="mt-12 scroll-mt-16 border-t border-line pt-8">
-              <div>
-                <h2 className="text-sm font-bold tracking-tight text-foreground">
-                  다음 끼니는 뭘로 차려 볼까요?
-                </h2>
-                <div className="mt-3 flex flex-col gap-4">
-                  {courseMenus.slice(0, 3).map((menu) => {
-                    const reusedText = `이어 쓰는 재료 ${menu.reused_ingredients.join(", ")}`;
-                    const extraText =
-                      menu.extra_ingredients.length > 0
-                        ? `추가 재료 ${menu.extra_ingredients.join(", ")}`
-                        : "추가 재료 없음";
-
-                    if (!menu.video) {
-                      const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-                        `${menu.name} 레시피`,
-                      )}`;
-
-                      return (
-                        <a
-                          key={menu.name}
-                          href={searchUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block w-full overflow-hidden rounded-xl border border-line bg-background text-left transition-colors active:bg-placeholder"
-                        >
-                          <div className="relative aspect-video w-full overflow-hidden bg-point-light">
-                            <div className="flex h-full w-full items-center justify-center">
-                              <BowlIcon className="h-10 w-10 text-point" />
-                            </div>
-                          </div>
-                          <div className="min-w-0 px-3 py-2.5">
-                            <p className="truncate text-[15px] font-bold text-foreground">
-                              {menu.name}
-                            </p>
-                            <p className="mt-1 truncate text-xs text-muted">
-                              {reusedText}
-                            </p>
-                            <p className="mt-0.5 truncate text-xs text-muted">
-                              {extraText}
-                            </p>
-                          </div>
-                        </a>
-                      );
-                    }
-
-                    const video = menu.video;
-                    const existingSaved = userRecipes.find(
-                      (item) =>
-                        (video.video_id && item.video_id === video.video_id) ||
-                        item.source_url === video.url ||
-                        item.video_url === video.url,
-                    );
-                    const cardJob =
-                      courseCardJobs[getCourseCardJobKey(recipe.id, video.url)] ??
-                      null;
-                    const savedRecipeId =
-                      (cardJob?.status === "saved"
-                        ? cardJob.savedRecipeId
-                        : null) ??
-                      existingSaved?.id ??
-                      null;
-                    const isCardReading =
-                      !savedRecipeId && cardJob?.status === "reading";
-                    const cardError =
-                      !savedRecipeId && cardJob?.status === "error"
-                        ? cardJob.errorMessage
-                        : "";
-
-                    return (
-                      <button
-                        key={menu.name}
-                        type="button"
-                        disabled={isCardReading}
-                        onClick={() => {
-                          if (savedRecipeId) {
-                            const savedHref = `/recipe/${savedRecipeId}`;
-                            markReplace(savedHref);
-                            router.replace(savedHref);
-                            return;
-                          }
-                          startCourseCardJob({
-                            recipeId: recipe.id,
-                            folderId: recipe.folder_id,
-                            menuName: menu.name,
-                            videoUrl: video.url,
-                            videoId: video.video_id,
-                          });
-                        }}
-                        className="block w-full overflow-hidden rounded-xl border border-line bg-background text-left transition-colors active:bg-placeholder disabled:opacity-75"
-                      >
-                        <div className="relative aspect-video w-full overflow-hidden bg-placeholder">
-                          <Image
-                            src={video.thumbnail_url}
-                            alt={menu.name}
-                            fill
-                            unoptimized
-                            className="object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0 px-3 py-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-foreground">
-                              {menu.name}
-                            </p>
-                            {savedRecipeId ? (
-                              <span className="shrink-0 rounded-full bg-point-light px-2 py-0.5 text-[11px] font-semibold text-point">
-                                저장됨
-                              </span>
-                            ) : isCardReading ? (
-                              <span className="shrink-0 rounded-full bg-placeholder px-2 py-0.5 text-[11px] font-medium text-muted">
-                                읽는 중
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="mt-1 truncate text-xs text-muted">
-                            {reusedText}
-                          </p>
-                          <p className="mt-0.5 truncate text-xs text-muted">
-                            {extraText}
-                          </p>
-                          {cardError && (
-                            <p className="mt-1 break-words text-[11px] text-point">
-                              {cardError}
-                            </p>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-          </section>
-        )}
 
         <div className="mt-12 flex justify-center border-t border-line pt-6">
           <button

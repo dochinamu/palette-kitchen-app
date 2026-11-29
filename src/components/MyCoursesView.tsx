@@ -8,8 +8,14 @@ import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
+import { TonightFunnel } from "@/components/TonightFunnel";
 import { useImportJobs } from "@/components/ImportJobsProvider";
-import { buildCourseTrees, flattenCourseTree } from "@/lib/course-tree";
+import {
+  buildCoursePlaylist,
+  getPlaylistItemImage,
+  getPlaylistItemName,
+} from "@/lib/course-playlist";
+import { buildCourseTrees } from "@/lib/course-tree";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
@@ -24,6 +30,7 @@ export function MyCoursesView({
   const router = useRouter();
   const isHome = variant === "home";
   const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
+  const [isNewSheetOpen, setIsNewSheetOpen] = useState(false);
   const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
   useEffect(() => {
@@ -82,34 +89,49 @@ export function MyCoursesView({
     () => buildCourseTrees(visibleRecipes),
     [visibleRecipes],
   );
-  // 첫 끼마다 카드 하나. 이어 먹은 끼니가 있으면 같은 카드 안에 사진으로 모인다.
+  // 첫 끼마다 카드 하나. 담아 둔 끼니와 이어 먹기로 찾아 둔 다음 끼니 사진이 같은 카드에 모인다.
   const courseCards = useMemo(() => {
-    const inCourse = new Set<string>();
-    const cards: { id: string; title: string; meals: Recipe[]; at: number }[] = [];
+    const nonRootIds = new Set<string>();
     for (const tree of courseTrees) {
       for (const id of tree.recipeIds) {
-        inCourse.add(id);
+        if (id !== tree.root.recipe.id) {
+          nonRootIds.add(id);
+        }
       }
-      cards.push({
-        id: tree.root.recipe.id,
-        title: tree.root.recipe.name ?? "",
-        meals: flattenCourseTree(tree).map((meal) => meal.recipe),
-        at: tree.latestActivityAt,
-      });
     }
-    for (const recipe of visibleRecipes) {
-      if (inCourse.has(recipe.id)) {
+    const cards: {
+      id: string;
+      title: string;
+      images: { url: string; alt: string }[];
+      count: number;
+      at: number;
+    }[] = [];
+    for (const root of visibleRecipes) {
+      if (nonRootIds.has(root.id)) {
         continue;
       }
-      const at = Date.parse(recipe.created_at ?? "");
+      const playlist = buildCoursePlaylist(visibleRecipes, root.id);
+      let at = 0;
+      for (const item of playlist) {
+        if (item.kind === "saved") {
+          const created = Date.parse(item.recipe.created_at ?? "");
+          if (Number.isFinite(created) && created > at) {
+            at = created;
+          }
+        }
+      }
       cards.push({
-        id: recipe.id,
-        title: recipe.name ?? "",
-        meals: [recipe],
-        at: Number.isFinite(at) ? at : 0,
+        id: root.id,
+        title: root.name ?? "",
+        images: playlist.flatMap((item) => {
+          const url = getPlaylistItemImage(item);
+          return url ? [{ url, alt: getPlaylistItemName(item) }] : [];
+        }),
+        count: playlist.length,
+        at,
       });
     }
-    return cards.sort((a, b) => b.at - a.at);
+    return cards.sort((x, y) => y.at - x.at);
   }, [visibleRecipes, courseTrees]);
 
   return (
@@ -209,16 +231,16 @@ export function MyCoursesView({
             {courseCards.map((card) => (
               <li key={card.id} className="min-w-0">
                 <Link
-                  href={card.meals.length > 1 ? `/course/${card.id}` : `/recipe/${card.id}`}
+                  href={card.count > 1 ? `/course/${card.id}` : `/recipe/${card.id}`}
                   className="group flex min-w-0 flex-col"
                 >
-                  <FolderCover recipes={card.meals} />
+                  <FolderCover imageUrls={card.images} />
                   <p className="mt-2.5 line-clamp-2 text-[15px] leading-snug font-bold text-foreground">
                     {card.title}
                   </p>
-                  {card.meals.length > 1 && (
+                  {card.count > 1 && (
                     <p className="mt-0.5 text-[13px] text-muted">
-                      {card.meals.length}끼 코스
+                      {card.count}끼 코스
                     </p>
                   )}
                 </Link>
@@ -228,7 +250,13 @@ export function MyCoursesView({
         )}
       </main>
 
-      {isHome && <FloatingAddButton onClick={() => router.push("/new")} />}
+      {isHome && !isNewSheetOpen && (
+        <FloatingAddButton onClick={() => setIsNewSheetOpen(true)} />
+      )}
+
+      {isHome && isNewSheetOpen && (
+        <TonightFunnel variant="sheet" onClose={() => setIsNewSheetOpen(false)} />
+      )}
 
       {isHome && (
         <AccountSheet

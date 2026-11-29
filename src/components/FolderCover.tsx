@@ -4,22 +4,31 @@ import { getRecipeCardImageUrl } from "@/components/RecipeCover";
 import type { Recipe } from "@/types/recipe";
 
 interface FolderCoverProps {
-  recipes: Recipe[];
+  recipes?: Recipe[];
+  /** 레시피가 아닌 사진(코스에서 찾아 둔 다음 끼니 썸네일 등)을 같이 쓸 때 */
+  imageUrls?: { url: string; alt: string }[];
 }
 
-export function FolderCover({ recipes }: FolderCoverProps) {
-  if (recipes.length === 0) {
+export function FolderCover({ recipes = [], imageUrls }: FolderCoverProps) {
+  if (recipes.length === 0 && (!imageUrls || imageUrls.length === 0)) {
     return <div className="aspect-square w-full rounded-2xl bg-placeholder" />;
   }
 
   const images: { url: string; alt: string }[] = [];
   const seen = new Set<string>();
 
-  for (const recipe of recipes) {
-    const url = getRecipeCardImageUrl(recipe);
+  const sources = imageUrls
+    ? imageUrls
+    : recipes.map((recipe) => ({
+        url: getRecipeCardImageUrl(recipe),
+        alt: recipe.name ?? "",
+      }));
+
+  for (const source of sources) {
+    const url = source.url;
     if (url && !seen.has(url)) {
       seen.add(url);
-      images.push({ url, alt: recipe.name ?? "" });
+      images.push({ url, alt: source.alt });
       if (images.length === 3) {
         break;
       }
@@ -36,7 +45,7 @@ export function FolderCover({ recipes }: FolderCoverProps) {
 
   if (images.length === 1) {
     return (
-      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-line bg-white">
+      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-line bg-background">
         <Image
           src={images[0].url}
           alt={images[0].alt}
@@ -50,7 +59,7 @@ export function FolderCover({ recipes }: FolderCoverProps) {
 
   if (images.length === 2) {
     return (
-      <div className="flex aspect-square w-full flex-col gap-[3px] overflow-hidden rounded-2xl border border-line bg-white">
+      <div className="flex aspect-square w-full flex-col gap-[3px] overflow-hidden rounded-2xl border border-line bg-background">
         <div className="relative min-h-0 flex-1 overflow-hidden bg-placeholder">
           <Image
             src={images[0].url}
@@ -74,7 +83,7 @@ export function FolderCover({ recipes }: FolderCoverProps) {
   }
 
   return (
-    <div className="flex aspect-square w-full flex-col gap-[3px] overflow-hidden rounded-2xl border border-line bg-white">
+    <div className="flex aspect-square w-full flex-col gap-[3px] overflow-hidden rounded-2xl border border-line bg-background">
       <div className="relative min-h-0 flex-[6] overflow-hidden bg-placeholder">
         <Image
           src={images[0].url}

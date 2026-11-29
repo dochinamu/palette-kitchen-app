@@ -65,7 +65,17 @@ function getHomeGuideDismissedServerSnapshot(): boolean {
   return true;
 }
 
-export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
+export function TonightFunnel({
+  showBack = false,
+  variant = "page",
+  onClose,
+}: {
+  showBack?: boolean;
+  /** sheet: 내 코스의 + 버튼에서 아래에서 올라오는 창 */
+  variant?: "page" | "sheet";
+  onClose?: () => void;
+}) {
+  const isSheet = variant === "sheet";
   const router = useRouter();
   const { user, isReady } = useAuth();
   const userId = user?.id ?? null;
@@ -85,6 +95,7 @@ export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
   );
   const showHomeGuideBanner =
     !showBack &&
+    !isSheet &&
     (browserEnv.isIOS || browserEnv.isAndroid) &&
     browserEnv.inAppBrowser === null &&
     !browserEnv.isStandalone &&
@@ -100,6 +111,9 @@ export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
   const isLink = looksLikeLink(trimmedInput);
 
   useEffect(() => {
+    if (isSheet) {
+      return;
+    }
     let active = true;
     queueMicrotask(() => {
       if (!active) {
@@ -116,7 +130,7 @@ export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, isSheet]);
 
   // 이미 담은 영상이면 다시 읽지 않고 그 레시피로 바로 간다.
   useEffect(() => {
@@ -192,11 +206,13 @@ export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
     if (looksLikeLink(text)) {
       const saved = findSavedRecipe(extractYouTubeVideoId(text), text);
       if (saved) {
+        onClose?.();
         openRecipe(router, saved.id);
         return;
       }
       startImportInputJob(text, null);
       openActiveImportModal();
+      onClose?.();
       return;
     }
 
@@ -210,6 +226,7 @@ export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
       }
       const saved = findSavedRecipe(video.video_id, video.url);
       if (saved) {
+        onClose?.();
         openRecipe(router, saved.id);
         return;
       }
@@ -218,6 +235,7 @@ export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
         thumbnailUrl: video.thumbnail_url,
       });
       openActiveImportModal();
+      onClose?.();
     } catch (error) {
       console.error("Failed to find a video for menu:", error);
       setErrorMessage(
@@ -249,74 +267,14 @@ export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
     window.dispatchEvent(new Event(HOME_GUIDE_DISMISSED_EVENT));
   }
 
-  return (
-    <div className="relative flex flex-1 flex-col bg-band">
-      <header className="flex h-16 shrink-0 items-center justify-between px-4 pt-2">
-        {showBack ? (
-          <button
-            type="button"
-            onClick={() => navigateBackOrFallback(router, "/")}
-            aria-label="뒤로 가기"
-            className="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-foreground"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-6 w-6"
-              aria-hidden="true"
-            >
-              <path
-                d="M15 5L8 12L15 19"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        ) : (
-          <span
-            className={`${fredoka.className} pl-1 text-[22px] leading-none font-semibold tracking-tight text-point`}
-          >
-            Palette Kitchen
-          </span>
-        )}
-
-        {!showBack && (
-          <button
-            type="button"
-            onClick={() => {
-              setAccountErrorMessage("");
-              setIsAccountSheetOpen(true);
-            }}
-            aria-label="계정"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground active:bg-surface"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-[22px] w-[22px]"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="8.5" r="3.5" stroke="currentColor" strokeWidth="1.8" />
-              <path
-                d="M5.5 19C6.8 15.9 9.2 14.5 12 14.5C14.8 14.5 17.2 15.9 18.5 19"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        )}
-      </header>
-
+  const formNode = (
       <form
         onSubmit={handleSubmit}
-        className="mt-2 flex flex-1 flex-col rounded-t-[28px] bg-background"
+        className={`flex flex-1 flex-col bg-background ${
+          isSheet ? "" : "mt-2 rounded-t-[28px]"
+        }`}
       >
-        <main className="px-6 pt-9">
+        <main className={isSheet ? "px-6 pt-2" : "px-6 pt-9"}>
           <h1 className="text-[26px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
             오늘 저녁,
             <br />
@@ -415,6 +373,106 @@ export function TonightFunnel({ showBack = false }: { showBack?: boolean }) {
           </button>
         </div>
       </form>
+  );
+
+  if (isSheet) {
+    return (
+      <div
+        className="fixed inset-0 z-40 flex items-end justify-center bg-black/35"
+        onClick={onClose}
+      >
+        <div
+          className="sheet-up flex max-h-[92dvh] min-h-[78dvh] w-full max-w-[430px] flex-col overflow-y-auto rounded-t-[28px] bg-background"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="flex justify-end px-3 pt-3">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-foreground active:bg-surface"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+          {formNode}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex flex-1 flex-col bg-band">
+      <header className="flex h-16 shrink-0 items-center justify-between px-4 pt-2">
+        {showBack ? (
+          <button
+            type="button"
+            onClick={() => navigateBackOrFallback(router, "/")}
+            aria-label="뒤로 가기"
+            className="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-foreground"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-6 w-6"
+              aria-hidden="true"
+            >
+              <path
+                d="M15 5L8 12L15 19"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        ) : (
+          <span
+            className={`${fredoka.className} pl-1 text-[22px] leading-none font-semibold tracking-tight text-point`}
+          >
+            Palette Kitchen
+          </span>
+        )}
+
+        {!showBack && (
+          <button
+            type="button"
+            onClick={() => {
+              setAccountErrorMessage("");
+              setIsAccountSheetOpen(true);
+            }}
+            aria-label="계정"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground active:bg-surface"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-[22px] w-[22px]"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="8.5" r="3.5" stroke="currentColor" strokeWidth="1.8" />
+              <path
+                d="M5.5 19C6.8 15.9 9.2 14.5 12 14.5C14.8 14.5 17.2 15.9 18.5 19"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        )}
+      </header>
+
+      {formNode}
 
       <AccountSheet
         isOpen={isAccountSheetOpen}

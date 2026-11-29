@@ -1,12 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
-import { useImportJobs } from "@/components/ImportJobsProvider";
-import { RecipeCover } from "@/components/RecipeCover";
-import { findCourseTreeForRecipe, flattenCourseTree } from "@/lib/course-tree";
+import { BowlIcon } from "@/components/BowlIcon";
+import {
+  getCourseCardJobKey,
+  useImportJobs,
+} from "@/components/ImportJobsProvider";
+import {
+  buildCoursePlaylist,
+  getPlaylistItemImage,
+  getPlaylistItemName,
+  type CoursePlaylistItem,
+} from "@/lib/course-playlist";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { fetchUserRecipes } from "@/lib/recipes";
 import type { Recipe } from "@/types/recipe";
@@ -18,7 +27,8 @@ export function CourseView() {
   const router = useRouter();
   const { user, isReady } = useAuth();
   const userId = user?.id ?? null;
-  const { recipesRevision } = useImportJobs();
+  const { recipesRevision, courseCardJobs, startCourseCardJob } = useImportJobs();
+  const [openingKey, setOpeningKey] = useState<string | null>(null);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
 
@@ -46,11 +56,57 @@ export function CourseView() {
   }, [isReady, userId, recipesRevision]);
 
   const isLoading = !isReady || (Boolean(userId) && loadedUserId !== userId);
-  const meals = useMemo(() => {
-    const tree = findCourseTreeForRecipe(user ? recipes : [], courseId);
-    return tree ? flattenCourseTree(tree) : [];
-  }, [user, recipes, courseId]);
-  const rootName = meals[0]?.recipe.name ?? "";
+  const meals = useMemo(
+    () => buildCoursePlaylist(user ? recipes : [], courseId),
+    [user, recipes, courseId],
+  );
+  const rootName = meals[0] ? getPlaylistItemName(meals[0]) : "";
+
+  function getJob(item: CoursePlaylistItem) {
+    if (item.kind !== "suggestion") {
+      return null;
+    }
+    return (
+      courseCardJobs[getCourseCardJobKey(item.parent.id, item.menu.video.url)] ??
+      null
+    );
+  }
+
+  // 찾아 둔 다음 끼니를 눌렀으면, 다 읽어서 담기는 대로 그 레시피를 연다.
+  const openingJob = openingKey ? courseCardJobs[openingKey] : undefined;
+  useEffect(() => {
+    if (openingJob?.status !== "saved" || !openingJob.savedRecipeId) {
+      return;
+    }
+    const savedId = openingJob.savedRecipeId;
+    queueMicrotask(() => {
+      setOpeningKey(null);
+      router.push(`/recipe/${savedId}`);
+    });
+  }, [openingJob, router]);
+
+  function handleOpenSuggestion(item: CoursePlaylistItem) {
+    if (item.kind !== "suggestion") {
+      return;
+    }
+    const key = getCourseCardJobKey(item.parent.id, item.menu.video.url);
+    const job = courseCardJobs[key];
+    if (job?.status === "saved" && job.savedRecipeId) {
+      router.push(`/recipe/${job.savedRecipeId}`);
+      return;
+    }
+    setOpeningKey(key);
+    if (job?.status === "reading") {
+      return;
+    }
+    startCourseCardJob({
+      recipeId: item.parent.id,
+      folderId: item.parent.folder_id ?? null,
+      menuName: item.menu.name,
+      videoUrl: item.menu.video.url,
+      videoId: item.menu.video.video_id,
+    });
+  }
 
   return (
     <div className="flex flex-1 flex-col bg-band">
@@ -92,8 +148,7 @@ export function CourseView() {
           <div className="flex flex-col gap-6">
             {Array.from({ length: 3 }).map((_, index) => (
               <div key={index}>
-                <div className="aspect-[16/10] w-full animate-pulse rounded-2xl bg-surface" />
-                <div className="mt-3 h-4 w-1/2 animate-pulse rounded bg-surface" />
+                <div className="h-[68px] w-full animate-pulse rounded-xl bg-surface" />
               </div>
             ))}
           </div>
@@ -110,31 +165,75 @@ export function CourseView() {
             </Link>
           </div>
         ) : (
-          <ol className="flex flex-col gap-7">
-            {meals.map((meal) => (
-              <li key={meal.recipe.id}>
-                <Link href={`/recipe/${meal.recipe.id}`} className="group block">
-                  <RecipeCover
-                    recipe={meal.recipe}
-                    aspectClassName="aspect-[16/10]"
-                    roundedClassName="rounded-2xl"
-                  />
-                  <div className="mt-3 flex items-baseline gap-2">
-                    <span className="shrink-0 text-sm font-bold text-point">
-                      {meal.mealNumber}끼
-                    </span>
-                    <p className="min-w-0 truncate text-[17px] font-bold tracking-[-0.01em] text-foreground">
-                      {meal.recipe.name}
-                    </p>
+          <ol className="flex flex-col">
+            {meals.map((meal) => {
+              const imageUrl = getPlaylistItemImage(meal);
+              const name = getPlaylistItemName(meal);
+              const shared =
+                meal.kind === "saved"
+                  ? meal.sharedIngredients
+                  : meal.menu.reused_ingredients;
+              const job = getJob(meal);
+              const isReading = job?.status === "reading";
+              const errorText = job?.status === "error" ? job.errorMessage : "";
+
+              const body = (
+                <div className="flex items-center gap-3.5 py-3">
+                  <span className="w-5 shrink-0 text-center text-sm font-bold text-point">
+                    {meal.mealNumber}
+                  </span>
+                  <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-xl bg-surface">
+                    {imageUrl ? (
+                      <Image
+                        src={imageUrl}
+                        alt=""
+                        fill
+                        unoptimized
+                        sizes="120px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <BowlIcon className="h-7 w-7 text-hint" />
+                      </div>
+                    )}
                   </div>
-                  {meal.mealNumber > 1 && meal.sharedIngredients.length > 0 && (
-                    <p className="mt-1 truncate text-[13px] text-muted">
-                      이어 쓰는 재료 {meal.sharedIngredients.join(", ")}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-[15px] leading-snug font-semibold text-foreground">
+                      {name}
                     </p>
+                    {isReading ? (
+                      <p className="mt-1 text-[13px] text-point">레시피를 읽고 있어요</p>
+                    ) : errorText ? (
+                      <p className="mt-1 line-clamp-2 text-[13px] text-danger">{errorText}</p>
+                    ) : meal.mealNumber > 1 && shared.length > 0 ? (
+                      <p className="mt-1 truncate text-[13px] text-muted">
+                        이어 쓰는 재료 {shared.join(", ")}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              );
+
+              return (
+                <li key={meal.key} className="border-b border-line last:border-b-0">
+                  {meal.kind === "saved" ? (
+                    <Link href={`/recipe/${meal.recipe.id}`} className="block active:opacity-70">
+                      {body}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenSuggestion(meal)}
+                      disabled={isReading}
+                      className="block w-full text-left active:opacity-70"
+                    >
+                      {body}
+                    </button>
                   )}
-                </Link>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         )}
       </main>

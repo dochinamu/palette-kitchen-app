@@ -96,11 +96,24 @@ export function ImportRecipeFlow() {
   const [saveError, setSaveError] = useState("");
   const [existingLoadedKey, setExistingLoadedKey] = useState<string | null>(null);
   const [autoSaveJobId, setAutoSaveJobId] = useState<number | null>(null);
+  const [savedToast, setSavedToast] = useState<{ recipeId: string; name: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!savedToast) {
+      return;
+    }
+    const timer = window.setTimeout(() => setSavedToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [savedToast]);
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
+  const importJobStatus = importJob?.status ?? null;
   useEffect(() => {
-    if (!isImportModalOpen || !user) {
+    // 창을 닫아 둔 채 다 읽어도 바로 담을 수 있게, 다 읽은 때에도 담은 레시피 목록을 불러 둔다.
+    if ((!isImportModalOpen && importJobStatus !== "done") || !user) {
       return;
     }
 
@@ -120,7 +133,7 @@ export function ImportRecipeFlow() {
     return () => {
       active = false;
     };
-  }, [isImportModalOpen, user, recipesRevision, foldersRevision]);
+  }, [isImportModalOpen, importJobStatus, user, recipesRevision, foldersRevision]);
 
   const step = !importJob
     ? "sheet"
@@ -197,15 +210,13 @@ export function ImportRecipeFlow() {
     return count;
   }, [selectedIndexes, duplicateIndexes]);
 
-  // 레시피가 하나뿐이면 고르는 화면 없이 바로 담는다. 이미 담은 레시피인지 확인한 뒤에만.
+  // 다 읽으면 고르는 화면 없이 바로 내 코스에 담는다(창을 닫아 뒀어도). 이미 담은 레시피는 빼고.
   const shouldAutoSave =
     step === "select" &&
-    isImportModalOpen &&
     Boolean(user) &&
     existingLoadedKey === user?.id &&
     result?.mode === "input" &&
-    foundRecipes.length === 1 &&
-    selectableIndexes.length === 1;
+    selectableIndexes.length > 0;
   const importJobId = importJob?.id ?? null;
   const showAutoSaving =
     step === "select" &&
@@ -350,6 +361,13 @@ export function ImportRecipeFlow() {
     setFolderOverride({ jobId: importJob.id, folderId });
   }
 
+  function showSavedToast(saved: Recipe[]) {
+    const first = saved[0];
+    if (first) {
+      setSavedToast({ recipeId: first.id, name: first.name ?? "" });
+    }
+  }
+
   // 담은 레시피에서 바로 다음 끼니를 고를 수 있게 첫 레시피 상세로 보낸다.
   function openFirstSavedRecipe(saved: Recipe[]) {
     const first = saved[0];
@@ -362,6 +380,8 @@ export function ImportRecipeFlow() {
     if (!importJob || !result || selectedCount === 0 || isSaving) {
       return;
     }
+    // 창을 열어 둔 사람은 담은 레시피로 데려가고, 닫아 둔 사람에게는 담았다고만 알린다.
+    const shouldOpenAfterSave = isImportModalOpen;
 
     setIsSaving(true);
     setSaveError("");
@@ -397,7 +417,11 @@ export function ImportRecipeFlow() {
         });
         notifyRecipesSaved(saved);
         handleDismissFinished();
-        openFirstSavedRecipe(saved);
+        if (shouldOpenAfterSave) {
+          openFirstSavedRecipe(saved);
+        } else {
+          showSavedToast(saved);
+        }
         return;
       }
 
@@ -435,7 +459,34 @@ export function ImportRecipeFlow() {
   }
 
   if (!isImportModalOpen) {
-    return null;
+    return savedToast ? (
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[430px]"
+        style={{
+          paddingLeft: "20px",
+          paddingRight: "92px",
+          paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))",
+        }}
+      >
+        <div className="flex min-h-[60px] items-center">
+          <button
+            type="button"
+            onClick={() => {
+              setSavedToast(null);
+              openRecipe(router, savedToast.recipeId);
+            }}
+            className="pointer-events-auto flex max-w-full flex-col items-start rounded-full border border-line bg-background px-4 py-2.5 text-left shadow-[0_6px_18px_rgba(31,26,23,0.12)] transition-transform active:scale-[0.98]"
+          >
+            <span className="truncate text-xs font-semibold text-foreground">
+              레시피를 내 코스에 담았어요
+            </span>
+            <span className="mt-0.5 max-w-full truncate text-[11px] text-muted">
+              {savedToast.name}
+            </span>
+          </button>
+        </div>
+      </div>
+    ) : null;
   }
 
   return (
@@ -583,6 +634,14 @@ export function ImportRecipeFlow() {
                     ? importJob.submittedInput
                     : "붙여넣은 글"}
               </p>
+
+              {!showAutoSaving && (
+                <p className="mt-8 text-sm leading-relaxed text-muted">
+                  위의 닫기를 눌러도 레시피는 계속 읽어요.
+                  <br />
+                  다 읽으면 내 코스에 바로 담아 둘게요.
+                </p>
+              )}
             </main>
           </div>
         </div>
