@@ -9,8 +9,8 @@ export const size = {
 };
 export const contentType = "image/png";
 
-const HEADLINE_LINE_1 = "저장만 하던 레시피가";
-const HEADLINE_LINE_2 = "오늘 저녁이 돼요";
+const HEADLINE_LINE_1 = "고른 한 끼의 재료로";
+const HEADLINE_LINE_2 = "다음 끼니까지 이어 드려요";
 const BRAND_NAME = "Palette Kitchen";
 
 export default async function Image() {
@@ -46,7 +46,7 @@ export default async function Image() {
               color: "#1F1A17",
               fontFamily: "Noto Sans KR",
               fontWeight: 700,
-              fontSize: 56,
+              fontSize: 54,
               lineHeight: 1.3,
               letterSpacing: "-0.03em",
             }}
@@ -76,40 +76,31 @@ export default async function Image() {
             flexShrink: 0,
           }}
         >
+          {/* 앱 아이콘(src/app/icon.svg)과 같은 그림 */}
           <svg
-            width="400"
-            height="400"
+            width="330"
+            height="330"
             viewBox="0 0 64 64"
             xmlns="http://www.w3.org/2000/svg"
           >
-            <rect width="64" height="64" rx="14" fill="#f9efb6" />
-            <path
-              d="M18 28c4-8 24-8 28 0"
-              fill="#fffdf6"
-              stroke="#cfc7b0"
-              strokeWidth="2.5"
-            />
+            <rect width="64" height="64" rx="14" fill="#4e8ddf" />
+            <path d="M17 29c3-9 27-9 30 0z" fill="#ffd54a" />
             <path
               d="M10 30h44c-1.5 13-10.5 21-22 21S11.5 43 10 30z"
-              fill="#4e8ddf"
+              fill="#ffffff"
             />
             <path
-              d="M16 36c6 3 26 3 32 0"
+              d="M17 36.5c6 2.6 24 2.6 30 0"
               fill="none"
-              stroke="#fffdf6"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M26 52h12"
               stroke="#4e8ddf"
-              strokeWidth="4"
+              strokeWidth="2.6"
               strokeLinecap="round"
             />
             <path
-              d="M44 12l2 6M50 16l-5 3M52 10l-6 6"
-              stroke="#d8432f"
-              strokeWidth="2.5"
+              d="M25 13.5c0-2.6 2-3.4 2-6M32 12.5c0-2.6 2-3.4 2-6M39 13.5c0-2.6 2-3.4 2-6"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2.6"
               strokeLinecap="round"
             />
           </svg>

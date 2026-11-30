@@ -10,15 +10,15 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Palette Kitchen",
-  description: "저장만 하던 레시피가 오늘 저녁이 돼요",
+  description: "고른 한 끼의 재료로 다음 끼니까지 이어 드려요",
   openGraph: {
     title: "Palette Kitchen",
-    description: "저장만 하던 레시피가 오늘 저녁이 돼요",
+    description: "고른 한 끼의 재료로 다음 끼니까지 이어 드려요",
   },
   twitter: {
     card: "summary_large_image",
     title: "Palette Kitchen",
-    description: "저장만 하던 레시피가 오늘 저녁이 돼요",
+    description: "고른 한 끼의 재료로 다음 끼니까지 이어 드려요",
   },
   appleWebApp: {
     capable: true,
