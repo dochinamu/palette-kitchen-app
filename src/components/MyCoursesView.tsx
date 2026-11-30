@@ -132,11 +132,15 @@ export function MyCoursesView({
       cards.push({
         id: root.id,
         title: root.name ?? "",
+        // 카드 사진과 끼니 수는 담은 끼니만. 찾아 둔 다음 끼니는 코스 화면에서 따로 보여 준다.
         images: playlist.flatMap((item) => {
+          if (item.kind !== "saved") {
+            return [];
+          }
           const url = getPlaylistItemImage(item);
           return url ? [{ url, alt: getPlaylistItemName(item) }] : [];
         }),
-        count: playlist.length,
+        count: playlist.filter((item) => item.kind === "saved").length,
         at,
         // 코스 안 레시피 이름, 재료, 찾아 둔 다음 끼니 이름으로 찾을 수 있게 모아 둔다.
         searchText: normalizeSearch(

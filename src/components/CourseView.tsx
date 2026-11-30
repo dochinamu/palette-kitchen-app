@@ -61,6 +61,9 @@ export function CourseView() {
     [user, recipes, courseId],
   );
   const rootName = meals[0] ? getPlaylistItemName(meals[0]) : "";
+  // 코스(번호와 끼니 수)에는 담은 끼니만. 찾아 둔 다음 끼니는 아래 "이어 먹을 메뉴"에 따로.
+  const savedMeals = meals.filter((meal) => meal.kind === "saved");
+  const suggestions = meals.filter((meal) => meal.kind === "suggestion");
 
   function getJob(item: CoursePlaylistItem) {
     if (item.kind !== "suggestion") {
@@ -108,6 +111,80 @@ export function CourseView() {
     });
   }
 
+  function renderMeal(meal: CoursePlaylistItem) {
+    const imageUrl = getPlaylistItemImage(meal);
+    const name = getPlaylistItemName(meal);
+    const shared =
+      meal.kind === "saved"
+        ? meal.sharedIngredients
+        : meal.menu.reused_ingredients;
+    const job = getJob(meal);
+    const isReading = job?.status === "reading";
+    const errorText = job?.status === "error" ? job.errorMessage : "";
+
+    const body = (
+      <div className="flex items-center gap-3.5 py-3">
+        <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point">
+          {meal.kind === "saved" ? meal.mealNumber : ""}
+        </span>
+        <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-xl bg-surface">
+          {imageUrl ? (
+            <Image
+              src={imageUrl}
+              alt=""
+              fill
+              unoptimized
+              sizes="120px"
+              className="object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
+              <BowlIcon className="h-7 w-7 text-hint" />
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[16px] leading-snug font-medium text-foreground">
+            {name}
+          </p>
+          {isReading ? (
+            <p className="mt-1 text-[13px] text-point">레시피를 읽고 있어요</p>
+          ) : errorText ? (
+            <p className="mt-1 line-clamp-2 text-[13px] text-danger">{errorText}</p>
+          ) : meal.mealNumber > 1 && shared.length > 0 ? (
+            <p className="mt-1 truncate text-[13px] text-muted">
+              이어 쓰는 재료 {shared.join(", ")}
+            </p>
+          ) : null}
+        </div>
+        {meal.kind === "suggestion" && !isReading && (
+          <span className="shrink-0 rounded-full bg-point-light px-3 py-1.5 text-[13px] font-medium text-point">
+            담기
+          </span>
+        )}
+      </div>
+    );
+
+    return (
+      <li key={meal.key} className="border-b border-line last:border-b-0">
+        {meal.kind === "saved" ? (
+          <Link href={`/recipe/${meal.recipe.id}`} className="block active:opacity-70">
+            {body}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleOpenSuggestion(meal)}
+            disabled={isReading}
+            className="block w-full text-left active:opacity-70"
+          >
+            {body}
+          </button>
+        )}
+      </li>
+    );
+  }
+
   return (
     <div className="flex flex-1 flex-col bg-band">
       <header className="px-4 pt-2 pb-3">
@@ -138,7 +215,7 @@ export function CourseView() {
             <h1 className="text-[24px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
               {rootName} 코스
             </h1>
-            <p className="mt-1 text-[15px] text-muted">{meals.length}끼</p>
+            <p className="mt-1 text-[15px] text-muted">{savedMeals.length}끼</p>
           </div>
         )}
       </header>
@@ -165,76 +242,20 @@ export function CourseView() {
             </Link>
           </div>
         ) : (
-          <ol className="flex flex-col">
-            {meals.map((meal) => {
-              const imageUrl = getPlaylistItemImage(meal);
-              const name = getPlaylistItemName(meal);
-              const shared =
-                meal.kind === "saved"
-                  ? meal.sharedIngredients
-                  : meal.menu.reused_ingredients;
-              const job = getJob(meal);
-              const isReading = job?.status === "reading";
-              const errorText = job?.status === "error" ? job.errorMessage : "";
-
-              const body = (
-                <div className="flex items-center gap-3.5 py-3">
-                  <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point">
-                    {meal.mealNumber}
-                  </span>
-                  <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-xl bg-surface">
-                    {imageUrl ? (
-                      <Image
-                        src={imageUrl}
-                        alt=""
-                        fill
-                        unoptimized
-                        sizes="120px"
-                        className="object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center">
-                        <BowlIcon className="h-7 w-7 text-hint" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-[16px] leading-snug font-medium text-foreground">
-                      {name}
-                    </p>
-                    {isReading ? (
-                      <p className="mt-1 text-[13px] text-point">레시피를 읽고 있어요</p>
-                    ) : errorText ? (
-                      <p className="mt-1 line-clamp-2 text-[13px] text-danger">{errorText}</p>
-                    ) : meal.mealNumber > 1 && shared.length > 0 ? (
-                      <p className="mt-1 truncate text-[13px] text-muted">
-                        이어 쓰는 재료 {shared.join(", ")}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-              );
-
-              return (
-                <li key={meal.key} className="border-b border-line last:border-b-0">
-                  {meal.kind === "saved" ? (
-                    <Link href={`/recipe/${meal.recipe.id}`} className="block active:opacity-70">
-                      {body}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenSuggestion(meal)}
-                      disabled={isReading}
-                      className="block w-full text-left active:opacity-70"
-                    >
-                      {body}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+          <>
+            <ol className="flex flex-col">{savedMeals.map(renderMeal)}</ol>
+            {suggestions.length > 0 && (
+              <section className="mt-9">
+                <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">
+                  이어 먹을 메뉴
+                </h2>
+                <p className="mt-1 text-[13px] text-muted">
+                  누르면 레시피를 읽어서 코스에 담아요
+                </p>
+                <ul className="mt-2 flex flex-col">{suggestions.map(renderMeal)}</ul>
+              </section>
+            )}
+          </>
         )}
       </main>
     </div>
