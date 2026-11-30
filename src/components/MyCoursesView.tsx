@@ -8,6 +8,11 @@ import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
+import { BoltIcon } from "@/components/BoltIcon";
+import {
+  IMPORT_EXHAUSTED_MESSAGE,
+  useImportQuota,
+} from "@/components/ImportQuotaProvider";
 import { RecipeCover } from "@/components/RecipeCover";
 import { RemainingImportsBadge } from "@/components/RemainingImportsBadge";
 import { TonightFunnel } from "@/components/TonightFunnel";
@@ -40,6 +45,7 @@ export function MyCoursesView({
   const [isNewSheetOpen, setIsNewSheetOpen] = useState(false);
   const [newSheetText, setNewSheetText] = useState("");
   const [searchText, setSearchText] = useState("");
+  const { isExhausted } = useImportQuota();
   const [tab, setTab] = useState<"all" | "course">("all");
   const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
@@ -413,13 +419,23 @@ export function MyCoursesView({
               <button
                 type="button"
                 onClick={() => {
+                  if (isExhausted) {
+                    track("limit_blocked", { where: "search", q: trimmedSearch });
+                    return;
+                  }
                   track("search_import", { q: trimmedSearch });
                   openNewSheet(trimmedSearch);
                 }}
-                className="mt-5 rounded-full bg-point px-5 py-3 text-[15px] font-semibold text-white active:opacity-80"
+                className={`mt-5 flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold active:opacity-80 ${
+                  isExhausted ? "bg-surface text-muted" : "bg-point text-white"
+                }`}
               >
+                <BoltIcon className="h-[16px] w-[16px]" muted={isExhausted} />
                 영상에서 찾아 담기
               </button>
+              {isExhausted && (
+                <p className="mt-3 text-[13px] text-muted">{IMPORT_EXHAUSTED_MESSAGE}</p>
+              )}
             </div>
           ) : tab === "all" ? (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-7">

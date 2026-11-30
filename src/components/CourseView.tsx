@@ -5,11 +5,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
+import { BoltIcon } from "@/components/BoltIcon";
 import { BowlIcon } from "@/components/BowlIcon";
 import {
   getCourseCardJobKey,
   useImportJobs,
 } from "@/components/ImportJobsProvider";
+import {
+  IMPORT_EXHAUSTED_MESSAGE,
+  useImportQuota,
+} from "@/components/ImportQuotaProvider";
 import {
   buildCoursePlaylist,
   getPlaylistItemImage,
@@ -30,6 +35,16 @@ export function CourseView() {
   const userId = user?.id ?? null;
   const { recipesRevision, courseCardJobs, startCourseCardJob } = useImportJobs();
   const [openingKey, setOpeningKey] = useState<string | null>(null);
+  const { isExhausted } = useImportQuota();
+  const [limitNotice, setLimitNotice] = useState(false);
+
+  useEffect(() => {
+    if (!limitNotice) {
+      return;
+    }
+    const timer = window.setTimeout(() => setLimitNotice(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [limitNotice]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
 
@@ -95,6 +110,12 @@ export function CourseView() {
     }
     const key = getCourseCardJobKey(item.parent.id, item.menu.video.url);
     const job = courseCardJobs[key];
+    const alreadyStarted = job?.status === "saved" || job?.status === "reading";
+    if (isExhausted && !alreadyStarted) {
+      track("limit_blocked", { where: "next_meal", menu: item.menu.name });
+      setLimitNotice(true);
+      return;
+    }
     track("next_meal_pick", { menu: item.menu.name, parent_id: item.parent.id });
     if (job?.status === "saved" && job.savedRecipeId) {
       router.push(`/recipe/${job.savedRecipeId}`);
@@ -160,7 +181,12 @@ export function CourseView() {
           ) : null}
         </div>
         {meal.kind === "suggestion" && !isReading && (
-          <span className="shrink-0 rounded-full bg-point-light px-3 py-1.5 text-[13px] font-medium text-point">
+          <span
+            className={`flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-2.5 text-[13px] font-medium ${
+              isExhausted ? "bg-surface text-muted" : "bg-point-light text-point"
+            }`}
+          >
+            <BoltIcon className="h-[14px] w-[14px]" muted={isExhausted} />
             담기
           </span>
         )}
@@ -251,8 +277,12 @@ export function CourseView() {
                 <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">
                   이어 먹을 메뉴
                 </h2>
-                <p className="mt-1 text-[13px] text-muted">
-                  누르면 레시피를 읽어서 코스에 담아요
+                <p
+                  className={`mt-1 text-[13px] ${limitNotice ? "text-danger" : "text-muted"}`}
+                >
+                  {limitNotice
+                    ? IMPORT_EXHAUSTED_MESSAGE
+                    : "담기를 누르면 레시피를 읽어서 코스에 담아요. 번개 하나를 써요."}
                 </p>
                 <ul className="mt-2 flex flex-col">{suggestions.map(renderMeal)}</ul>
               </section>

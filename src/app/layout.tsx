@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { AnonymousAuthProvider } from "@/components/AnonymousAuthProvider";
 import { ImportJobsProvider } from "@/components/ImportJobsProvider";
+import { ImportQuotaProvider } from "@/components/ImportQuotaProvider";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import { ImportRecipeFlow } from "@/components/ImportRecipeFlow";
 import { InAppBrowserBanner } from "@/components/InAppBrowserBanner";
@@ -51,12 +52,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <AnonymousAuthProvider>
           <ImportJobsProvider>
-            <PageViewTracker />
-            <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background">
-              <InAppBrowserBanner />
-              {children}
-            </div>
-            <ImportRecipeFlow />
+            <ImportQuotaProvider>
+              <PageViewTracker />
+              <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background">
+                <InAppBrowserBanner />
+                {children}
+              </div>
+              <ImportRecipeFlow />
+            </ImportQuotaProvider>
           </ImportJobsProvider>
         </AnonymousAuthProvider>
       </body>

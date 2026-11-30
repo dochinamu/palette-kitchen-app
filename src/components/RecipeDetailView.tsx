@@ -606,7 +606,7 @@ export function RecipeDetailView() {
                   }}
                   className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-point transition-opacity active:opacity-80"
                 >
-                  이 재료로 다른 메뉴 담기
+                  이 재료로 다음 끼니 찾기
                 </button>
                 {courseMenuError && (
                   <p className="mt-2 text-center text-xs text-point">
