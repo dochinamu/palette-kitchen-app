@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
+import { track } from "@/lib/track";
 import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { useImportJobs } from "@/components/ImportJobsProvider";
@@ -194,18 +195,28 @@ export function TonightFunnel({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void startFromText(trimmedInput);
+    void startFromText(trimmedInput, "typed");
   }
 
   function handlePickExample(menu: string) {
     setInputText(menu);
-    void startFromText(menu);
+    track("example_menu", { menu });
+    void startFromText(menu, "example");
   }
 
-  async function startFromText(text: string) {
+  async function startFromText(
+    text: string,
+    how: "typed" | "example" | "auto" = "typed",
+  ) {
     if (!text || isFindingVideo) {
       return;
     }
+    track("start", {
+      kind: looksLikeLink(text) ? "link" : "menu",
+      text,
+      how,
+      where: isSheet ? "sheet" : "home",
+    });
     (document.activeElement as HTMLElement | null)?.blur();
     setErrorMessage("");
 
@@ -260,7 +271,7 @@ export function TonightFunnel({
     }
     autoStartedRef.current = true;
     queueMicrotask(() => {
-      void startFromText(initialText.trim());
+      void startFromText(initialText.trim(), "auto");
     });
     // 처음 열릴 때 한 번만 시작한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps

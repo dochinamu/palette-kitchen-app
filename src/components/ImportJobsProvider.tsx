@@ -21,6 +21,7 @@ import {
   updateRecipeCourseSuggestions,
 } from "@/lib/recipes";
 import { getSupabaseAccessToken } from "@/lib/supabase";
+import { track } from "@/lib/track";
 import type {
   CourseApiResponse,
   CourseMenuSuggestion,
@@ -272,6 +273,73 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     courseCardJobsRef.current = courseCardJobs;
   }, [courseCardJobs]);
+
+  // 끝난 작업(성공, 실패)을 한 번씩 events에 남긴다.
+  const trackedJobsRef = useRef<Set<string>>(new Set());
+  const trackOnce = useCallback(
+    (key: string, name: string, props: Record<string, string | number | boolean | null>) => {
+      if (trackedJobsRef.current.has(key)) {
+        return;
+      }
+      trackedJobsRef.current.add(key);
+      track(name, props);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!importJob || (importJob.status !== "done" && importJob.status !== "error")) {
+      return;
+    }
+    const seconds = Math.round((Date.now() - importJob.startedAt) / 1000);
+    const input = importJob.mode === "input" ? importJob.submittedInput : "images";
+    if (importJob.status === "done") {
+      const data = importJob.result?.data as { recipes?: unknown[] } | undefined;
+      trackOnce(`import:${importJob.id}:${importJob.startedAt}`, "read_done", {
+        input,
+        recipes: Array.isArray(data?.recipes) ? data.recipes.length : null,
+        seconds,
+      });
+    } else {
+      trackOnce(`import:${importJob.id}:${importJob.startedAt}`, "read_error", {
+        input,
+        error: importJob.errorMessage,
+        seconds,
+      });
+    }
+  }, [importJob, trackOnce]);
+
+  useEffect(() => {
+    for (const job of Object.values(courseMenuJobs)) {
+      if (job.status === "loading") {
+        continue;
+      }
+      const seconds = Math.round((Date.now() - job.startedAt) / 1000);
+      trackOnce(
+        `menus:${job.recipeId}:${job.startedAt}`,
+        job.status === "done" ? "next_menus_done" : "next_menus_error",
+        job.status === "done"
+          ? { recipe_id: job.recipeId, count: job.menus?.length ?? 0, seconds }
+          : { recipe_id: job.recipeId, error: job.errorMessage, seconds },
+      );
+    }
+  }, [courseMenuJobs, trackOnce]);
+
+  useEffect(() => {
+    for (const job of Object.values(courseCardJobs)) {
+      if (job.status === "reading") {
+        continue;
+      }
+      const seconds = Math.round((Date.now() - job.startedAt) / 1000);
+      trackOnce(
+        `card:${job.key}:${job.startedAt}`,
+        job.status === "saved" ? "next_meal_saved" : "next_meal_error",
+        job.status === "saved"
+          ? { menu: job.menuName, recipe_id: job.savedRecipeId, seconds }
+          : { menu: job.menuName, error: job.errorMessage, seconds },
+      );
+    }
+  }, [courseCardJobs, trackOnce]);
 
   const clearImportProgressTimer = useCallback(() => {
     if (importProgressTimerRef.current !== null) {

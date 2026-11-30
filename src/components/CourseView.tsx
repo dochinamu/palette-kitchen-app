@@ -18,6 +18,7 @@ import {
 } from "@/lib/course-playlist";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { fetchUserRecipes } from "@/lib/recipes";
+import { track } from "@/lib/track";
 import type { Recipe } from "@/types/recipe";
 
 /** 한 코스에 들어 있는 끼니를 차례대로 보여 준다. */
@@ -94,6 +95,7 @@ export function CourseView() {
     }
     const key = getCourseCardJobKey(item.parent.id, item.menu.video.url);
     const job = courseCardJobs[key];
+    track("next_meal_pick", { menu: item.menu.name, parent_id: item.parent.id });
     if (job?.status === "saved" && job.savedRecipeId) {
       router.push(`/recipe/${job.savedRecipeId}`);
       return;

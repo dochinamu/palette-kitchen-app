@@ -20,6 +20,7 @@ import { buildCourseTrees } from "@/lib/course-tree";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
+import { track } from "@/lib/track";
 import type { Recipe } from "@/types/recipe";
 
 function normalizeSearch(text: string): string {
@@ -188,6 +189,18 @@ export function MyCoursesView({
   const isEmptyResult =
     tab === "all" ? filteredRecipes.length === 0 : filteredCards.length === 0;
 
+  // 검색은 글자를 칠 때마다가 아니라, 1.5초 멈췄을 때 한 번 남긴다.
+  const searchResultCount = tab === "all" ? filteredRecipes.length : filteredCards.length;
+  useEffect(() => {
+    if (!trimmedSearch) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      track("search", { q: trimmedSearch, tab, results: searchResultCount });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [trimmedSearch, tab, searchResultCount]);
+
   function openNewSheet(text: string) {
     setNewSheetText(text);
     setIsNewSheetOpen(true);
@@ -270,7 +283,12 @@ export function MyCoursesView({
             <button
               key={key}
               type="button"
-              onClick={() => setTab(key)}
+              onClick={() => {
+                if (key !== tab) {
+                  track("tab", { tab: key });
+                }
+                setTab(key);
+              }}
               aria-pressed={isActive}
               className={`relative flex h-[46px] min-w-[96px] items-center justify-center rounded-t-[16px] px-6 text-[18px] font-medium tracking-[-0.01em] transition-colors ${
                 isActive
@@ -390,7 +408,10 @@ export function MyCoursesView({
               </p>
               <button
                 type="button"
-                onClick={() => openNewSheet(trimmedSearch)}
+                onClick={() => {
+                  track("search_import", { q: trimmedSearch });
+                  openNewSheet(trimmedSearch);
+                }}
                 className="mt-5 rounded-full bg-point px-5 py-3 text-[15px] font-semibold text-white active:opacity-80"
               >
                 영상에서 찾아 담기
@@ -400,7 +421,11 @@ export function MyCoursesView({
           <ul className="grid grid-cols-2 gap-x-4 gap-y-7">
             {filteredRecipes.map((recipe) => (
               <li key={recipe.id} className="min-w-0">
-                <Link href={`/recipe/${recipe.id}`} className="group flex min-w-0 flex-col">
+                <Link
+                  href={`/recipe/${recipe.id}`}
+                  onClick={() => track("recipe_open", { from: "all", recipe_id: recipe.id })}
+                  className="group flex min-w-0 flex-col"
+                >
                   <RecipeCover
                     recipe={recipe}
                     aspectClassName="aspect-[6/7]"
@@ -419,6 +444,11 @@ export function MyCoursesView({
               <li key={card.id} className="min-w-0">
                 <Link
                   href={card.count > 1 ? `/course/${card.id}` : `/recipe/${card.id}`}
+                  onClick={() =>
+                    card.count > 1
+                      ? track("course_open", { from: "home", course_id: card.id })
+                      : track("recipe_open", { from: "course", recipe_id: card.id })
+                  }
                   className="group flex min-w-0 flex-col"
                 >
                   <FolderCover imageUrls={card.images} aspectClassName="aspect-[6/7]" />

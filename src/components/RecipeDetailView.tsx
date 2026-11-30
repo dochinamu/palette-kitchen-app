@@ -17,6 +17,7 @@ import {
   fetchUserRecipes,
   updateRecipeFolder,
 } from "@/lib/recipes";
+import { track } from "@/lib/track";
 import { toCanonicalYouTubeUrl } from "@/lib/youtube";
 import type { Folder, Recipe } from "@/types/recipe";
 
@@ -487,6 +488,7 @@ export function RecipeDetailView() {
                 }
                 const isBlocked =
                   embedCheck?.videoId === videoId && !embedCheck.embeddable;
+                track("video_play", { recipe_id: recipe.id, embedded: !isBlocked });
                 if (isBlocked) {
                   const url = withStartTime(
                     originalVideoUrl ?? toCanonicalYouTubeUrl(videoId),
@@ -547,6 +549,7 @@ export function RecipeDetailView() {
               href={originalVideoUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => track("video_original", { recipe_id: recipe.id })}
               className="shrink-0 text-sm text-muted underline underline-offset-4"
             >
               원본 영상 보기
@@ -557,6 +560,9 @@ export function RecipeDetailView() {
         {courseLink && (
           <Link
             href={`/course/${courseLink.rootId}`}
+            onClick={() =>
+              track("course_open", { from: "detail", course_id: courseLink.rootId })
+            }
             className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm text-foreground active:bg-surface"
           >
             <span className="min-w-0 truncate">
@@ -587,13 +593,17 @@ export function RecipeDetailView() {
               <div>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    track("next_menus_start", {
+                      recipe_id: recipe.id,
+                      recipe: recipe.name ?? "",
+                    });
                     startCourseMenuJob({
                       recipeId: recipe.id,
                       name: recipe.name ?? "",
                       ingredients: recipe.ingredients,
-                    })
-                  }
+                    });
+                  }}
                   className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-point transition-opacity active:opacity-80"
                 >
                   이 재료로 다른 메뉴 담기

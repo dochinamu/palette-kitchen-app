@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { readAuthDebug } from "@/lib/auth-debug";
+import { track } from "@/lib/track";
 import { withErrorDetail } from "@/lib/oauth-error";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import {
@@ -154,6 +155,7 @@ export function AccountSheet({
         <div className="mt-6 flex items-center justify-center gap-5">
           <a
             href={`mailto:3e_0nz0ne@naver.com?subject=${encodeURIComponent("[팔레트키친] 의견")}`}
+            onClick={() => track("feedback")}
             className="text-[13px] font-medium text-foreground underline underline-offset-4"
           >
             의견 보내기
