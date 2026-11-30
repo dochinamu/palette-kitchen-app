@@ -251,37 +251,74 @@ export function MyCoursesView({
         )}
       </header>
 
-      {/* 색인 탭: 고른 탭은 흰색이라 아래 흰 시트와 이어진다. */}
-      <div className="mt-3 flex items-end gap-1">
+      {/* 색인 탭(ReciMe 모양): 고른 탭은 흰색이라 아래 흰 시트와 이어지고,
+          아래 모서리는 바깥으로 둥글게 퍼진다. 안 고른 탭은 띠 색에 테두리만. */}
+      <div className="mt-3 flex items-end">
         {(
           [
             ["all", "전체"],
             ["course", "코스"],
           ] as const
-        ).map(([key, label]) => {
+        ).map(([key, label], index) => {
           const isActive = tab === key;
+          const flare = 14;
           return (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
               aria-pressed={isActive}
-              className={`rounded-t-[22px] px-5 pt-3.5 pb-2.5 text-[18px] tracking-[-0.01em] transition-colors ${
+              className={`relative flex h-[46px] min-w-[96px] items-center justify-center rounded-t-[16px] px-6 text-[18px] font-medium tracking-[-0.01em] transition-colors ${
                 isActive
-                  ? "bg-background font-medium text-foreground"
-                  : "bg-surface-pressed/60 text-muted"
+                  ? "z-10 bg-background text-foreground shadow-[0_-1px_8px_rgba(70,50,20,0.06)]"
+                  : "border border-b-0 border-line text-muted"
               }`}
             >
               {label}
+              {isActive ? (
+                <>
+                  {index > 0 ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-0"
+                      style={{
+                        left: -flare,
+                        width: flare,
+                        height: flare,
+                        background: `radial-gradient(circle at 0 0, transparent ${flare - 0.5}px, var(--background) ${flare}px)`,
+                      }}
+                    />
+                  ) : null}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-0"
+                    style={{
+                      right: -flare,
+                      width: flare,
+                      height: flare,
+                      background: `radial-gradient(circle at 100% 0, transparent ${flare - 0.5}px, var(--background) ${flare}px)`,
+                    }}
+                  />
+                </>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0"
+                  style={{
+                    right: -(flare - 1),
+                    width: flare,
+                    height: flare,
+                    background: `radial-gradient(circle at 100% 0, transparent ${flare - 1.5}px, var(--line) ${flare - 1}px, var(--line) ${flare - 0.25}px, var(--band) ${flare + 0.25}px)`,
+                  }}
+                />
+              )}
             </button>
           );
         })}
       </div>
 
       <main
-        className={`flex flex-1 flex-col bg-background px-4 pt-4 ${
-          tab === "all" ? "rounded-tr-[28px]" : "rounded-t-[28px]"
-        } ${
+        className={`relative z-20 flex flex-1 flex-col bg-background px-4 pt-4 ${
           isHome ? "pb-[calc(100px+env(safe-area-inset-bottom,0px))]" : "pb-12"
         }`}
       >
