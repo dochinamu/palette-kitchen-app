@@ -15,6 +15,8 @@ const sections: { title: string; items: string[] }[] = [
       "직접 담은 레시피(넣은 링크나 글, 사진, 읽어 낸 재료와 만드는 법)와 이어서 저장한 끼니 기록",
       "구글 계정을 연결한 경우 구글 계정의 이메일 주소와 이름",
       "하루 이용 횟수를 세기 위한 가져오기 기록",
+      "들어온 경로(링크에 붙은 표시, 들어오기 전 페이지), 대략의 지역(나라와 도시, IP 주소는 남기지 않아요), 머문 시간",
+      "앱 안에서 한 주요 행동(메뉴 검색, 레시피 담기, 다음 끼니 담기, 코스 보기 같은 것)과 그 시각",
     ],
   },
   {
@@ -81,7 +83,7 @@ export default function PrivacyPage() {
             {CONTACT_EMAIL}
           </a>
         </p>
-        <p className="mt-2 text-sm text-muted">시행일: 2026년 11월 29일</p>
+        <p className="mt-2 text-sm text-muted">시행일: 2026년 11월 30일</p>
       </main>
     </div>
   );
