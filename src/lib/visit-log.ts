@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { shouldTrack } from "@/lib/tracking-consent";
 
 const VISIT_KEY = "pk-visit-id";
 const HEARTBEAT_MS = 15_000;
@@ -64,6 +65,9 @@ function startHeartbeat(supabase: SupabaseClient, visitId: string) {
  * 화면을 보는 동안 15초마다 last_seen_at을 갱신한다. 실패해도 화면에는 아무 영향이 없다.
  */
 export async function logVisit(supabase: SupabaseClient, user: User): Promise<void> {
+  if (!(await shouldTrack())) {
+    return;
+  }
   const existing = getVisitId();
   if (existing) {
     startHeartbeat(supabase, existing);

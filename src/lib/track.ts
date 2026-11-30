@@ -1,4 +1,5 @@
 import { getSupabaseClient } from "@/lib/supabase";
+import { shouldTrack } from "@/lib/tracking-consent";
 import { getVisitId } from "@/lib/visit-log";
 
 type Props = Record<string, string | number | boolean | null | undefined>;
@@ -28,6 +29,9 @@ export function track(name: string, props: Props = {}): void {
   }
   void (async () => {
     try {
+      if (!(await shouldTrack())) {
+        return;
+      }
       const {
         data: { session },
       } = await supabase.auth.getSession();
