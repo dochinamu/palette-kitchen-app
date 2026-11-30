@@ -9,8 +9,8 @@ export const size = {
 };
 export const contentType = "image/png";
 
-const HEADLINE_LINE_1 = "고른 한 끼의 재료로";
-const HEADLINE_LINE_2 = "다음 끼니까지 이어 드려요";
+const HEADLINE_LINE_1 = "같은 재료로도";
+const HEADLINE_LINE_2 = "매번 다른 한 끼";
 const BRAND_NAME = "Palette Kitchen";
 
 export default async function Image() {
@@ -46,7 +46,7 @@ export default async function Image() {
               color: "#1F1A17",
               fontFamily: "Noto Sans KR",
               fontWeight: 700,
-              fontSize: 54,
+              fontSize: 64,
               lineHeight: 1.3,
               letterSpacing: "-0.03em",
             }}
