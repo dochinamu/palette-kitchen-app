@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -238,6 +238,27 @@ export function RecipeDetailView() {
     }
     return null;
   }, [recipe, courseTree, courseMeal, courseMenus]);
+
+  // "이 재료로 다음 끼니 찾기"를 여기서 눌렀으면, 찾기가 끝나는 대로 코스 화면으로 가서 찾은 메뉴를 보여 준다.
+  const goToCourseAfterMenusRef = useRef<string | null>(null);
+  const activeCourseMenuStatus = activeCourseMenuJob?.status ?? null;
+  const foundMenuCount = activeCourseMenuJob?.menus?.length ?? 0;
+  useEffect(() => {
+    const waitingRecipeId = goToCourseAfterMenusRef.current;
+    if (!waitingRecipeId || !recipe || recipe.id !== waitingRecipeId) {
+      return;
+    }
+    if (activeCourseMenuStatus === "error") {
+      goToCourseAfterMenusRef.current = null;
+      return;
+    }
+    if (activeCourseMenuStatus !== "done" || foundMenuCount === 0) {
+      return;
+    }
+    goToCourseAfterMenusRef.current = null;
+    const target = courseLink?.rootId ?? recipe.id;
+    queueMicrotask(() => router.push(`/course/${target}`));
+  }, [activeCourseMenuStatus, foundMenuCount, recipe, courseLink, router]);
 
   function handleBack() {
     navigateBackOrFallback(router, "/");
@@ -594,6 +615,7 @@ export function RecipeDetailView() {
                 <button
                   type="button"
                   onClick={() => {
+                    goToCourseAfterMenusRef.current = recipe.id;
                     track("next_menus_start", {
                       recipe_id: recipe.id,
                       recipe: recipe.name ?? "",
