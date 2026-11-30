@@ -1168,7 +1168,7 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
                 </span>
                 {activePill.showWarning && (
                   <span className="mt-0.5 truncate text-[11px] text-muted">
-                    이 창을 닫으면 멈춰요
+                    앱을 닫지만 않으면 계속 읽어요
                   </span>
                 )}
               </button>
@@ -1179,7 +1179,7 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
                 </span>
                 {activePill.showWarning && (
                   <span className="mt-0.5 truncate text-[11px] text-muted">
-                    이 창을 닫으면 멈춰요
+                    앱을 닫지만 않으면 계속 읽어요
                   </span>
                 )}
               </div>
