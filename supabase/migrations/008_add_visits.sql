@@ -27,6 +27,51 @@ create policy "Users can insert their own visits"
   to authenticated
   with check (auth.uid() = user_id);
 
+-- 비회원으로 담다가 구글로 로그인하면 레시피를 옮기는 함수(007)에서 방문 기록도 같이 옮긴다.
+-- 그래야 "어디서 와서 담았나"가 로그인한 사람도 한 사람으로 이어진다. 돌려주는 값은 그대로 옮긴 레시피 수.
+create or replace function public.claim_merge_ticket(p_ticket uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_anon uuid;
+  v_is_anon boolean;
+  v_moved integer := 0;
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+
+  select anon_user_id into v_anon
+  from public.account_merge_tickets
+  where id = p_ticket
+    and created_at > now() - interval '1 hour';
+
+  delete from public.account_merge_tickets where id = p_ticket;
+
+  if v_anon is null or v_anon = auth.uid() then
+    return 0;
+  end if;
+
+  select is_anonymous into v_is_anon from auth.users where id = v_anon;
+  if v_is_anon is not true then
+    return 0;
+  end if;
+
+  update public.visits set user_id = auth.uid() where user_id = v_anon;
+  update public.folders set user_id = auth.uid() where user_id = v_anon;
+  update public.recipes set user_id = auth.uid() where user_id = v_anon;
+  get diagnostics v_moved = row_count;
+
+  return v_moved;
+end;
+$$;
+
+revoke all on function public.claim_merge_ticket(uuid) from public;
+grant execute on function public.claim_merge_ticket(uuid) to authenticated;
+
 -- 보는 법 (SQL Editor에서 실행, 내 계정 id는 not in 안에 넣어서 뺀다)
 --
 -- 경로별로: 처음 들어온 경로 기준 방문자 수, 레시피를 담은 사람, "이 재료로 다른 메뉴 담기"를 누른 사람,
@@ -50,5 +95,4 @@ create policy "Users can insert their own visits"
 -- group by 1, 2
 -- order by 방문자 desc;
 --
--- 주의: 비회원으로 담다가 구글로 로그인하면 레시피는 구글 계정으로 옮겨지고 방문 기록은 익명 id에 남는다.
--- 그런 사람은 위 표에서 "담은 사람"으로 안 잡힐 수 있다(로그인한 사람이 적어서 크게 어긋나지는 않는다).
+-- 구글로 로그인한 사람은 방문 기록이 구글 계정 id로 옮겨져서, 위 표에서도 한 사람으로 잡힌다.
