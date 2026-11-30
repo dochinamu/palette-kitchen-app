@@ -151,7 +151,13 @@ export function AccountSheet({
             </pre>
           )}
 
-        <div className="mt-6 text-center">
+        <div className="mt-6 flex items-center justify-center gap-5">
+          <a
+            href={`mailto:3e_0nz0ne@naver.com?subject=${encodeURIComponent("[팔레트키친] 의견")}`}
+            className="text-[13px] font-medium text-foreground underline underline-offset-4"
+          >
+            의견 보내기
+          </a>
           <Link
             href="/privacy"
             onClick={onClose}
