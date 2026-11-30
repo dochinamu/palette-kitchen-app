@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
 import { track } from "@/lib/track";
+import { RemainingImportsBadge } from "@/components/RemainingImportsBadge";
 import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { useImportJobs } from "@/components/ImportJobsProvider";
@@ -475,6 +476,8 @@ export function TonightFunnel({
         )}
 
         {!showBack && (
+          <div className="flex items-center gap-1.5">
+          <RemainingImportsBadge />
           <button
             type="button"
             onClick={() => {
@@ -500,6 +503,7 @@ export function TonightFunnel({
               />
             </svg>
           </button>
+          </div>
         )}
       </header>
 

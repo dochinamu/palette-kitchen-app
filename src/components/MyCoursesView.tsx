@@ -9,6 +9,7 @@ import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
 import { RecipeCover } from "@/components/RecipeCover";
+import { RemainingImportsBadge } from "@/components/RemainingImportsBadge";
 import { TonightFunnel } from "@/components/TonightFunnel";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import {
@@ -216,6 +217,8 @@ export function MyCoursesView({
             >
               Palette Kitchen
             </span>
+            <div className="flex items-center gap-1.5">
+            <RemainingImportsBadge />
             <button
               type="button"
               onClick={() => {
@@ -241,6 +244,7 @@ export function MyCoursesView({
                 />
               </svg>
             </button>
+            </div>
           </div>
         ) : (
           <button
