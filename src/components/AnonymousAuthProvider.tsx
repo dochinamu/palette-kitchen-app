@@ -17,6 +17,7 @@ import {
   getSupabaseClient,
   signInWithGoogleAccount,
 } from "@/lib/supabase";
+import { logVisit } from "@/lib/visit-log";
 
 interface AuthContextValue {
   user: User | null;
@@ -81,6 +82,9 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
       .then(async (anonymousUser) => {
         if (active) {
           setUser(anonymousUser);
+        }
+        if (anonymousUser && !switchHref) {
+          void logVisit(supabase, anonymousUser);
         }
         if (anonymousUser && !anonymousUser.is_anonymous) {
           const moved = await claimMergeTicket(supabase);
