@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { AnonymousAuthProvider } from "@/components/AnonymousAuthProvider";
 import { ImportJobsProvider } from "@/components/ImportJobsProvider";
 import { ImportQuotaProvider } from "@/components/ImportQuotaProvider";
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </ImportQuotaProvider>
           </ImportJobsProvider>
         </AnonymousAuthProvider>
+        <Analytics />
       </body>
     </html>
   );
