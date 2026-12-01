@@ -79,7 +79,7 @@ export function SaveAppBanner() {
   }
 
   return (
-    <div className="flex items-center rounded-xl bg-background pr-1.5">
+    <div className="flex items-center rounded-xl bg-point-light pr-1.5">
       {isPhone ? (
         <Link
           href="/guide/home-screen"
