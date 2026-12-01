@@ -39,6 +39,15 @@ function looksLikeLink(text: string): boolean {
   );
 }
 
+// 여러 줄이거나 메뉴 이름보다 길면 레시피 글로 보고 그대로 읽는다(인스타 본문, 댓글 레시피 등).
+function looksLikeRecipeText(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || looksLikeLink(trimmed)) {
+    return false;
+  }
+  return /\n/.test(trimmed) || trimmed.length > MAX_MENU_LENGTH;
+}
+
 export function TonightFunnel({
   showBack = false,
   variant = "page",
@@ -165,14 +174,22 @@ export function TonightFunnel({
     if (!text || isFindingVideo) {
       return;
     }
+    const isRecipeText = looksLikeRecipeText(text);
     track("start", {
-      kind: looksLikeLink(text) ? "link" : "menu",
-      text,
+      kind: isRecipeText ? "text" : looksLikeLink(text) ? "link" : "menu",
+      text: text.slice(0, 200),
       how,
       where: isSheet ? "sheet" : "home",
     });
     (document.activeElement as HTMLElement | null)?.blur();
     setErrorMessage("");
+
+    if (isRecipeText) {
+      startImportInputJob(text, null);
+      openActiveImportModal();
+      onClose?.();
+      return;
+    }
 
     if (looksLikeLink(text)) {
       const saved = findSavedRecipe(extractYouTubeVideoId(text), text);
@@ -234,6 +251,11 @@ export function TonightFunnel({
   async function handlePaste() {
     try {
       const text = await navigator.clipboard.readText();
+      if (looksLikeRecipeText(text)) {
+        // 한 줄 입력칸에 넣으면 줄바꿈이 사라지니 바로 읽는다.
+        void startFromText(text.trim(), "typed");
+        return;
+      }
       if (text.trim()) {
         setInputText(text.trim());
         setErrorMessage("");
@@ -270,7 +292,14 @@ export function TonightFunnel({
                   setErrorMessage("");
                 }
               }}
-              placeholder="메뉴 이름이나 영상 링크"
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData("text");
+                if (looksLikeRecipeText(pasted)) {
+                  event.preventDefault();
+                  void startFromText(pasted.trim(), "typed");
+                }
+              }}
+              placeholder="메뉴 이름, 링크, 레시피 글"
               enterKeyHint="go"
               autoComplete="off"
               disabled={isFindingVideo}
