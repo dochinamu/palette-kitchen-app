@@ -216,6 +216,9 @@ export function MyCoursesView({
     setIsNewSheetOpen(true);
   }
 
+  // 담은 레시피가 있는 홈에만 푸터를 둔다. 푸터가 + 버튼 자리 여백을 대신 가진다.
+  const hasFooter = isHome && !isLoading && visibleRecipes.length > 0;
+
   return (
     <div className="flex flex-1 flex-col bg-band">
       <header className="px-4 pt-2">
@@ -260,7 +263,7 @@ export function MyCoursesView({
             </svg>
           </button>
         )}
-        {isHome && !isLoading && visibleRecipes.length > 0 && (
+        {hasFooter && (
           <div className="mt-1">
             <SaveAppBanner />
           </div>
@@ -340,7 +343,7 @@ export function MyCoursesView({
 
       <main
         className={`relative z-20 flex flex-1 flex-col bg-background px-4 pt-4 ${
-          isHome ? "pb-[calc(100px+env(safe-area-inset-bottom,0px))]" : "pb-12"
+          isHome && !hasFooter ? "pb-[calc(100px+env(safe-area-inset-bottom,0px))]" : "pb-12"
         }`}
       >
 
@@ -472,10 +475,11 @@ export function MyCoursesView({
             ))}
           </ul>
           )}
-          {isHome && <AppFooter />}
           </>
         )}
       </main>
+
+      {hasFooter && <AppFooter />}
 
       {isHome && !isNewSheetOpen && (
         <FloatingAddButton onClick={() => openNewSheet("")} />
