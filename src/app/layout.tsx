@@ -15,12 +15,14 @@ export const metadata: Metadata = {
   description: "먹고 싶은 메뉴 하나 고르면, 그 재료로 다음 끼니까지 알려 줘요",
   openGraph: {
     title: "Palette Kitchen",
-    description: "먹고 싶은 메뉴 하나 고르면, 그 재료로 다음 끼니까지 알려 줘요",
+    description:
+      "먹고 싶은 메뉴 하나 고르면, 그 재료로 다음 끼니까지 알려 줘요",
   },
   twitter: {
     card: "summary_large_image",
     title: "Palette Kitchen",
-    description: "먹고 싶은 메뉴 하나 고르면, 그 재료로 다음 끼니까지 알려 줘요",
+    description:
+      "먹고 싶은 메뉴 하나 고르면, 그 재료로 다음 끼니까지 알려 줘요",
   },
   appleWebApp: {
     capable: true,
@@ -53,7 +55,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AnonymousAuthProvider>
           <ImportJobsProvider>
             <ImportQuotaProvider>
-              <PageViewTracker />
+              <Suspense fallback={null}>
+                <PageViewTracker />
+              </Suspense>
               <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background">
                 <InAppBrowserBanner />
                 {children}
