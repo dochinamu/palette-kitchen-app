@@ -8,17 +8,20 @@ function requestIp(request: Request): string | null {
   return forwarded || request.headers.get("x-real-ip")?.trim() || null;
 }
 
+function ownerIps(): string[] {
+  return (process.env.OWNER_IPS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
 /** 만든 사람이 쓰는 네트워크(OWNER_IPS, 쉼표로 구분)에서 온 요청인지. */
 function isOwnerIp(request: Request): boolean {
   const ip = requestIp(request);
   if (!ip) {
     return false;
   }
-  const owners = (process.env.OWNER_IPS ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  return owners.includes(ip);
+  return ownerIps().includes(ip);
 }
 
 /**
@@ -28,6 +31,17 @@ function isOwnerIp(request: Request): boolean {
  * 확인하지 못하면 남긴다.
  */
 export async function GET(request: Request) {
+  // /api/tracking?debug=1 : 지금 접속한 IP와 OWNER_IPS에 걸리는지 확인용. 저장된 IP 목록 자체는 보여 주지 않는다.
+  if (new URL(request.url).searchParams.get("debug") === "1") {
+    return NextResponse.json(
+      {
+        ip: requestIp(request),
+        ownerIpsSet: ownerIps().length,
+        matched: isOwnerIp(request),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (isOwnerIp(request)) {
     return NextResponse.json({ track: false }, { headers: { "Cache-Control": "no-store" } });
   }
