@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
 import { AccountButton } from "@/components/AccountButton";
 import { AccountSheet } from "@/components/AccountSheet";
+import { AppFooter } from "@/components/AppFooter";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
 import { FolderCover } from "@/components/FolderCover";
@@ -471,6 +472,7 @@ export function MyCoursesView({
             ))}
           </ul>
           )}
+          {isHome && <AppFooter />}
           </>
         )}
       </main>
