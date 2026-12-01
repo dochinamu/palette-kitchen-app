@@ -8,11 +8,11 @@ export const INSTAGRAM_URL = "https://www.instagram.com/palettekitch.en/";
 /**
  * 홈 맨 아래 푸터. 바탕은 연회색(#f4f4f2)으로 목록과 나눈다.
  * 인스타그램과 메일(의견 보내기)은 아이콘, 개인정보처리방침은 글자.
- * 오른쪽 아래 + 버튼에 가리지 않게 아래 여백을 넉넉히 둔다.
+ * 오른쪽 아래 + 버튼에 가리지 않게 모두 왼쪽에 모은다.
  */
 export function AppFooter() {
   return (
-    <footer className="bg-[#f4f4f2] px-5 pt-6 pb-[calc(100px+env(safe-area-inset-bottom,0px))]">
+    <footer className="bg-[#f4f4f2] px-5 pt-5 pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))]">
       <div className="flex items-center gap-5 text-[13px] text-muted">
         <a
           href={INSTAGRAM_URL}
@@ -39,7 +39,7 @@ export function AppFooter() {
             <path d="M4 7.5L12 13L20 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </a>
-        <Link href="/privacy" className="ml-auto">
+        <Link href="/privacy">
           개인정보처리방침
         </Link>
       </div>
