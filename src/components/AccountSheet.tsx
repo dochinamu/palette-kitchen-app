@@ -127,7 +127,7 @@ export function AccountSheet({
                 </p>
 
                 {errorMessage && (
-                  <p className="mt-3 rounded-xl bg-point-light px-3.5 py-2.5 text-xs leading-relaxed text-point">
+                  <p className="mt-3 rounded-xl bg-point-light px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
                     {errorMessage}
                   </p>
                 )}

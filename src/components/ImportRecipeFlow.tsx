@@ -546,7 +546,7 @@ export function ImportRecipeFlow() {
                 <button
                   type="button"
                   onClick={handlePaste}
-                  className="mt-0.5 shrink-0 text-sm font-semibold text-point"
+                  className="mt-0.5 shrink-0 text-sm font-semibold text-point-ink"
                 >
                   붙여넣기
                 </button>
@@ -855,7 +855,7 @@ export function ImportRecipeFlow() {
               </div>
               )}
               {saveError && (
-                <p className="mb-2.5 text-center text-xs text-point">
+                <p className="mb-2.5 text-center text-xs text-point-ink">
                   {saveError}
                 </p>
               )}

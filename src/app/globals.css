@@ -5,14 +5,15 @@
   --foreground: #1f1a17;
   --muted: #8a8078;
   --line: #ebe5da;
-  --placeholder: #f1ece3;
-  --point: #4e8ddf;
-  --point-light: #f9efb6;
+  --placeholder: #ebd1bb;
+  --point: #ffb181;
+  --point-ink: #c8642c;
+  --point-light: #dfde9b;
   --danger: #d9483d;
-  --surface: #f3efe8;
-  --surface-pressed: #e9e3d8;
+  --surface: #ebd1bb;
+  --surface-pressed: #e2c2a6;
   --hint: #b8ad9b;
-  --band: #e3edd3;
+  --band: #ffffff;
 }
 
 @theme inline {
@@ -23,6 +24,7 @@
   --color-placeholder: var(--placeholder);
   --color-point: var(--point);
   --color-point-light: var(--point-light);
+  --color-point-ink: var(--point-ink);
   --color-danger: var(--danger);
   --color-surface: var(--surface);
   --color-surface-pressed: var(--surface-pressed);

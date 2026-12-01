@@ -147,7 +147,7 @@ export function CourseView() {
 
     const body = (
       <div className="flex items-center gap-3.5 py-3">
-        <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point">
+        <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point-ink">
           {meal.kind === "saved" ? meal.mealNumber : ""}
         </span>
         <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-xl bg-surface">
@@ -171,7 +171,7 @@ export function CourseView() {
             {name}
           </p>
           {isReading ? (
-            <p className="mt-1 text-[13px] text-point">레시피를 읽고 있어요</p>
+            <p className="mt-1 text-[13px] text-point-ink">레시피를 읽고 있어요</p>
           ) : errorText ? (
             <p className="mt-1 line-clamp-2 text-[13px] text-danger">{errorText}</p>
           ) : meal.mealNumber > 1 && shared.length > 0 ? (
@@ -183,7 +183,7 @@ export function CourseView() {
         {meal.kind === "suggestion" && !isReading && (
           <span
             className={`flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-2.5 text-[13px] font-medium ${
-              isExhausted ? "bg-surface text-muted" : "bg-point-light text-point"
+              isExhausted ? "bg-surface text-muted" : "bg-point-light text-foreground"
             }`}
           >
             <BoltIcon className="h-[14px] w-[14px]" muted={isExhausted} />

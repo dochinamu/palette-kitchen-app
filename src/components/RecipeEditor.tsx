@@ -214,7 +214,7 @@ function SortableStepRow({
         <GripIcon className="h-4 w-4" />
       </button>
 
-      <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
+      <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-foreground">
         {index + 1}
       </span>
 
@@ -535,7 +535,7 @@ function RecipeEditorForm({
           type="button"
           onClick={() => void handleSave()}
           disabled={!canSave}
-          className="px-1 py-1 text-sm font-semibold text-point transition-opacity disabled:opacity-40"
+          className="px-1 py-1 text-sm font-semibold text-point-ink transition-opacity disabled:opacity-40"
         >
           저장
         </button>
@@ -649,7 +649,7 @@ function RecipeEditorForm({
             type="button"
             onClick={handleAddIngredient}
             disabled={isSaving}
-            className="mt-3 text-sm font-semibold text-point"
+            className="mt-3 text-sm font-semibold text-point-ink"
           >
             재료 추가
           </button>
@@ -689,7 +689,7 @@ function RecipeEditorForm({
             type="button"
             onClick={handleAddStep}
             disabled={isSaving}
-            className="mt-3 text-sm font-semibold text-point"
+            className="mt-3 text-sm font-semibold text-point-ink"
           >
             단계 추가
           </button>
@@ -759,7 +759,7 @@ export function EditRecipeEditor() {
           <span className="text-base font-bold text-foreground">
             레시피 수정
           </span>
-          <span className="text-sm font-semibold text-point opacity-40">
+          <span className="text-sm font-semibold text-point-ink opacity-40">
             저장
           </span>
         </header>

@@ -486,7 +486,7 @@ export function RecipeDetailView() {
             ? "aspect-video bg-placeholder"
             : recipe.photo_url
               ? "aspect-[4/3] bg-placeholder"
-              : "flex aspect-[4/3] items-center justify-center bg-point-light"
+              : "flex aspect-[4/3] items-center justify-center bg-surface"
         }`}
       >
         {isYouTubeVideo && recipe.video_id ? (
@@ -598,7 +598,7 @@ export function RecipeDetailView() {
           <section className="mt-6">
             {isCourseMenuLoading ? (
               <div className="rounded-xl bg-point-light px-4 py-4 text-center">
-                <p className="text-sm font-semibold text-point">
+                <p className="text-sm font-semibold text-foreground">
                   다음 끼니 메뉴를 찾고 있어요
                 </p>
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-placeholder">
@@ -626,12 +626,12 @@ export function RecipeDetailView() {
                       ingredients: recipe.ingredients,
                     });
                   }}
-                  className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-point transition-opacity active:opacity-80"
+                  className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-foreground transition-opacity active:opacity-80"
                 >
                   이 재료로 다음 끼니 찾기
                 </button>
                 {courseMenuError && (
-                  <p className="mt-2 text-center text-xs text-point">
+                  <p className="mt-2 text-center text-xs text-point-ink">
                     {courseMenuError}
                   </p>
                 )}
@@ -673,7 +673,7 @@ export function RecipeDetailView() {
           <ol className="mt-3.5 flex flex-col gap-4">
             {recipe.steps.map((stepText, index) => (
               <li key={index} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-point">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-foreground">
                   {index + 1}
                 </span>
                 <p className="min-w-0 flex-1 break-words text-[15px] leading-relaxed text-foreground">
@@ -746,7 +746,7 @@ export function RecipeDetailView() {
                   setNewFolderName("");
                   setIsNewFolderOpen(true);
                 }}
-                className="flex w-full items-center py-3.5 text-left text-[15px] font-semibold text-point"
+                className="flex w-full items-center py-3.5 text-left text-[15px] font-semibold text-point-ink"
               >
                 + 새 폴더
               </button>

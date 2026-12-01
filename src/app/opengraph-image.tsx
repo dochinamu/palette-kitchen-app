@@ -60,7 +60,7 @@ export default async function Image() {
               fontFamily: "Fredoka",
               fontWeight: 600,
               fontSize: 44,
-              color: "#4e8ddf",
+              color: "#ffb181",
               letterSpacing: "-0.01em",
             }}
           >
@@ -83,7 +83,7 @@ export default async function Image() {
             viewBox="0 0 64 64"
             xmlns="http://www.w3.org/2000/svg"
           >
-            <rect width="64" height="64" rx="14" fill="#4e8ddf" />
+            <rect width="64" height="64" rx="14" fill="#ffb181" />
             <path d="M17 29c3-9 27-9 30 0z" fill="#ffd54a" />
             <path
               d="M10 30h44c-1.5 13-10.5 21-22 21S11.5 43 10 30z"
@@ -92,7 +92,7 @@ export default async function Image() {
             <path
               d="M17 36.5c6 2.6 24 2.6 30 0"
               fill="none"
-              stroke="#4e8ddf"
+              stroke="#ffb181"
               strokeWidth="2.6"
               strokeLinecap="round"
             />

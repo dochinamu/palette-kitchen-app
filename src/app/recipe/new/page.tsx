@@ -7,7 +7,7 @@ function NewRecipeFallback() {
       <header className="flex items-center justify-between border-b border-line px-4 py-3.5">
         <span className="text-sm font-medium text-muted">취소</span>
         <span className="text-base font-bold text-foreground">새 레시피</span>
-        <span className="text-sm font-semibold text-point opacity-40">
+        <span className="text-sm font-semibold text-point-ink opacity-40">
           저장
         </span>
       </header>

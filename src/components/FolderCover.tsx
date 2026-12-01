@@ -42,7 +42,7 @@ export function FolderCover({
 
   if (images.length === 0) {
     return (
-      <div className={`flex ${aspectClassName} w-full items-center justify-center rounded-2xl border border-line bg-point-light`}>
+      <div className={`flex ${aspectClassName} w-full items-center justify-center rounded-2xl border border-line bg-surface`}>
         <BowlIcon className="h-11 w-11 text-point" />
       </div>
     );

@@ -276,7 +276,7 @@ export function FolderDetailView() {
               <button
                 type="button"
                 onClick={handleOpenDelete}
-                className="w-full py-3.5 text-center text-[15px] font-medium text-point"
+                className="w-full py-3.5 text-center text-[15px] font-medium text-point-ink"
               >
                 폴더 삭제
               </button>

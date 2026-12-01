@@ -43,7 +43,7 @@ export function RecipeCover({
       className={`relative ${aspectClassName} w-full overflow-hidden ${roundedClassName} border border-line ${
         imageUrl
           ? "bg-placeholder"
-          : "flex items-center justify-center bg-point-light"
+          : "flex items-center justify-center bg-surface"
       }`}
     >
       {imageUrl ? (
