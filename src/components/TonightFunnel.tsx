@@ -4,22 +4,16 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type FormEvent,
 } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
 import { track } from "@/lib/track";
 import { RemainingImportsBadge } from "@/components/RemainingImportsBadge";
+import { AccountButton } from "@/components/AccountButton";
 import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { useImportJobs } from "@/components/ImportJobsProvider";
-import {
-  getBrowserEnvServerSnapshot,
-  getBrowserEnvSnapshot,
-  subscribeBrowserEnv,
-} from "@/lib/browser-env";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
@@ -31,8 +25,6 @@ import type { CourseVideo, Recipe } from "@/types/recipe";
 const MAX_MENU_LENGTH = 30;
 // 뭘 먹을지 바로 안 떠오르는 사람을 위한 예시. 재료를 묶음으로 사게 되는 메뉴라 이어 먹기의 첫 끼로 맞는다.
 const EXAMPLE_MENUS = ["김치찌개", "제육볶음", "카레", "다이어트 바스크치즈케이크"];
-const HOME_GUIDE_DISMISSED_KEY = "pk-home-guide-dismissed";
-const HOME_GUIDE_DISMISSED_EVENT = "palette-kitchen:home-guide-dismissed";
 
 function looksLikeLink(text: string): boolean {
   const trimmed = text.trim();
@@ -45,27 +37,6 @@ function looksLikeLink(text: string): boolean {
       trimmed,
     )
   );
-}
-
-function subscribeHomeGuideDismissed(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(HOME_GUIDE_DISMISSED_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(HOME_GUIDE_DISMISSED_EVENT, callback);
-  };
-}
-
-function getHomeGuideDismissedSnapshot(): boolean {
-  try {
-    return window.localStorage.getItem(HOME_GUIDE_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function getHomeGuideDismissedServerSnapshot(): boolean {
-  return true;
 }
 
 export function TonightFunnel({
@@ -90,24 +61,6 @@ export function TonightFunnel({
   const { startImportInputJob, openActiveImportModal, recipesRevision } =
     useImportJobs();
   const [savedRecipes, setSavedRecipes] = useState<Recipe[]>([]);
-
-  const browserEnv = useSyncExternalStore(
-    subscribeBrowserEnv,
-    getBrowserEnvSnapshot,
-    getBrowserEnvServerSnapshot,
-  );
-  const isHomeGuideDismissed = useSyncExternalStore(
-    subscribeHomeGuideDismissed,
-    getHomeGuideDismissedSnapshot,
-    getHomeGuideDismissedServerSnapshot,
-  );
-  const showHomeGuideBanner =
-    !showBack &&
-    !isSheet &&
-    (browserEnv.isIOS || browserEnv.isAndroid) &&
-    browserEnv.inAppBrowser === null &&
-    !browserEnv.isStandalone &&
-    !isHomeGuideDismissed;
 
   const [inputText, setInputText] = useState(initialText);
   const [isFindingVideo, setIsFindingVideo] = useState(false);
@@ -290,15 +243,6 @@ export function TonightFunnel({
     }
   }
 
-  function handleDismissHomeGuideBanner() {
-    try {
-      window.localStorage.setItem(HOME_GUIDE_DISMISSED_KEY, "1");
-    } catch {
-      // Ignore storage errors
-    }
-    window.dispatchEvent(new Event(HOME_GUIDE_DISMISSED_EVENT));
-  }
-
   const formNode = (
       <form
         onSubmit={handleSubmit}
@@ -364,32 +308,6 @@ export function TonightFunnel({
         </main>
 
         <div className="sticky bottom-0 mt-auto bg-background px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          {showHomeGuideBanner && (
-            <div className="mb-3 flex items-center rounded-xl bg-surface pr-1.5">
-              <Link
-                href="/guide/home-screen"
-                className="flex min-w-0 flex-1 items-center justify-between gap-2 py-3 pr-1 pl-4 text-[13px] font-medium text-foreground"
-              >
-                <span className="truncate">홈 화면에 아이콘 추가하기</span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleDismissHomeGuideBanner}
-                aria-label="닫기"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-hint"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-3.5 w-3.5"
-                  aria-hidden="true"
-                >
-                  <path d="M7 7L17 17M17 7L7 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </button>
-            </div>
-          )}
           <button
             type="submit"
             disabled={!trimmedInput || isFindingVideo}
@@ -478,31 +396,12 @@ export function TonightFunnel({
         {!showBack && (
           <div className="flex items-center gap-1.5">
           <RemainingImportsBadge />
-          <button
-            type="button"
+          <AccountButton
             onClick={() => {
               setAccountErrorMessage("");
               setIsAccountSheetOpen(true);
             }}
-            aria-label="계정"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground active:bg-surface"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-[22px] w-[22px]"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="8.5" r="3.5" stroke="currentColor" strokeWidth="1.8" />
-              <path
-                d="M5.5 19C6.8 15.9 9.2 14.5 12 14.5C14.8 14.5 17.2 15.9 18.5 19"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
+          />
           </div>
         )}
       </header>

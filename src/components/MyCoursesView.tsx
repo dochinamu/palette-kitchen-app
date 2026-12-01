@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
+import { AccountButton } from "@/components/AccountButton";
 import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
@@ -15,6 +16,7 @@ import {
 } from "@/components/ImportQuotaProvider";
 import { RecipeCover } from "@/components/RecipeCover";
 import { RemainingImportsBadge } from "@/components/RemainingImportsBadge";
+import { SaveAppBanner } from "@/components/SaveAppBanner";
 import { TonightFunnel } from "@/components/TonightFunnel";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import {
@@ -225,31 +227,12 @@ export function MyCoursesView({
             </span>
             <div className="flex items-center gap-1.5">
             <RemainingImportsBadge />
-            <button
-              type="button"
+            <AccountButton
               onClick={() => {
                 setAccountErrorMessage("");
                 setIsAccountSheetOpen(true);
               }}
-              aria-label="계정"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-foreground active:bg-surface"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-[22px] w-[22px]"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="8.5" r="3.5" stroke="currentColor" strokeWidth="1.8" />
-                <path
-                  d="M5.5 19C6.8 15.9 9.2 14.5 12 14.5C14.8 14.5 17.2 15.9 18.5 19"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
+            />
             </div>
           </div>
         ) : (
@@ -275,6 +258,11 @@ export function MyCoursesView({
               />
             </svg>
           </button>
+        )}
+        {isHome && !isLoading && visibleRecipes.length > 0 && (
+          <div className="mt-1">
+            <SaveAppBanner />
+          </div>
         )}
       </header>
 
