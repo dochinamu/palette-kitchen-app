@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getCachedMenuVideos, saveMenuVideos } from "@/lib/read-cache";
 import { searchYouTubeRecipeVideos } from "@/lib/youtube-search";
 import type { CourseVideo } from "@/types/recipe";
 
@@ -8,6 +9,8 @@ export const maxDuration = 30;
 const MAX_MENU_LENGTH = 30;
 const MAX_VIDEOS = 5;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+// 같은 메뉴는 이 기간 동안 누가 찾든 같은 영상으로 간다(Supabase menu_video_cache).
+const SHARED_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // 같은 메뉴를 여러 사람이 찾을 때 유튜브 할당량을 아끼려고, 서버가 떠 있는 동안만 결과를 잠깐 둔다.
 const searchCache = new Map<string, { at: number; videos: CourseVideo[] }>();
@@ -22,7 +25,8 @@ function extractBearerToken(request: Request): string | null {
 }
 
 function normalizeMenuKey(menu: string): string {
-  return menu.replace(/\s+/g, " ").trim().toLowerCase();
+  // "김치 찌개"와 "김치찌개"를 같은 메뉴로 본다.
+  return menu.replace(/\s+/g, "").trim().toLowerCase();
 }
 
 export async function POST(request: Request) {
@@ -75,6 +79,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ videos: cached.videos });
   }
 
+  const shared = await getCachedMenuVideos(cacheKey, SHARED_CACHE_TTL_MS);
+  if (shared) {
+    searchCache.set(cacheKey, { at: Date.now(), videos: shared });
+    return NextResponse.json({ videos: shared });
+  }
+
   const result = await searchYouTubeRecipeVideos(menu, MAX_VIDEOS);
 
   if (!result.ok) {
@@ -90,6 +100,7 @@ export async function POST(request: Request) {
 
   if (result.videos.length > 0) {
     searchCache.set(cacheKey, { at: Date.now(), videos: result.videos });
+    await saveMenuVideos(cacheKey, result.videos);
   }
 
   return NextResponse.json({ videos: result.videos });
