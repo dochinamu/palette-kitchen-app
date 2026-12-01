@@ -289,6 +289,7 @@ export async function POST(request: Request) {
       video_id: classified.videoId,
       video_url: classified.url,
       recipes: result.recipes,
+      cached: result.cached,
     });
   }
 

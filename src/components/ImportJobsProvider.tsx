@@ -294,11 +294,12 @@ export function ImportJobsProvider({ children }: { children: ReactNode }) {
     const seconds = Math.round((Date.now() - importJob.startedAt) / 1000);
     const input = importJob.mode === "input" ? importJob.submittedInput : "images";
     if (importJob.status === "done") {
-      const data = importJob.result?.data as { recipes?: unknown[] } | undefined;
+      const data = importJob.result?.data as { recipes?: unknown[]; cached?: unknown } | undefined;
       trackOnce(`import:${importJob.id}:${importJob.startedAt}`, "read_done", {
         input,
         recipes: Array.isArray(data?.recipes) ? data.recipes.length : null,
         seconds,
+        cached: typeof data?.cached === "boolean" ? data.cached : null,
       });
     } else {
       trackOnce(`import:${importJob.id}:${importJob.startedAt}`, "read_error", {

@@ -4,7 +4,8 @@ import {
   GEMINI_FLASH_MODEL,
   getGeminiClient,
 } from "@/lib/gemini";
-import { parseTimestampToSeconds } from "@/lib/youtube";
+import { getCachedRecipes, saveCachedRecipes } from "@/lib/read-cache";
+import { extractYouTubeVideoId, parseTimestampToSeconds } from "@/lib/youtube";
 import type { ExtractedRecipe, RecipeIngredient } from "@/types/recipe";
 
 export const GEMINI_REQUEST_TIMEOUT_MS = 120_000;
@@ -257,7 +258,34 @@ export function mapYouTubeErrorToKorean(error: unknown): {
   };
 }
 
+/**
+ * 영상에서 레시피를 읽는다. 다른 사람이 이미 읽은 영상이면 Gemini를 부르지 않고 저장해 둔 결과를 돌려준다.
+ * 새로 읽어서 성공하면 그 결과를 캐시에 남긴다.
+ */
 export async function readYouTubeRecipes(
+  canonicalUrl: string,
+  logPrefix: string,
+): Promise<
+  | { ok: true; recipes: ExtractedRecipe[]; cached: boolean }
+  | { ok: false; status: number; error: string }
+> {
+  const videoId = extractYouTubeVideoId(canonicalUrl);
+  if (videoId) {
+    const cachedRecipes = await getCachedRecipes(videoId);
+    if (cachedRecipes) {
+      console.log(`${logPrefix} Read cache hit: ${videoId}`);
+      return { ok: true, recipes: cachedRecipes, cached: true };
+    }
+  }
+
+  const result = await readYouTubeRecipesWithGemini(canonicalUrl, logPrefix);
+  if (result.ok && videoId) {
+    await saveCachedRecipes(videoId, result.recipes);
+  }
+  return result.ok ? { ...result, cached: false } : result;
+}
+
+async function readYouTubeRecipesWithGemini(
   canonicalUrl: string,
   logPrefix: string,
 ): Promise<

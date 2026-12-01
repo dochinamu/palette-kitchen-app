@@ -71,5 +71,6 @@ export async function POST(request: Request) {
     video_id: videoId,
     video_url: canonicalUrl,
     recipes: result.recipes,
+    cached: result.cached,
   });
 }
