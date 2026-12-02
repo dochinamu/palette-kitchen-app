@@ -492,7 +492,11 @@ export function TonightFunnel({
 
           {!trimmedInput && (
             // 누르면 바로 시작하는 예시라, 여러 개 고르는 태그처럼 보이지 않게 첫 화면 세 갈래와 같은 줄 모양으로 둔다.
-            <div className="mt-6 flex flex-col gap-2">
+            // 이름표는 토스 송금 화면의 "최근 보낸 계좌"처럼 짧게 붙여 입력칸과 둘 중 하나라는 게 읽히게 한다.
+            <div className="mt-7 flex flex-col gap-2">
+              <p className="mb-1 text-[13px] font-semibold text-muted">
+                {isIngredientMode ? "추천 재료" : "추천 메뉴"}
+              </p>
               {exampleChips.map((menu) => (
                 <button
                   key={menu}
