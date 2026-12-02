@@ -32,7 +32,8 @@ const EXAMPLE_MENUS: ExamplePick[] = [
   { label: "김치찌개", thumbnailUrl: ytThumb("hUIVgRqJ8OY") },
   { label: "제육볶음", thumbnailUrl: ytThumb("BvCIawI0yLY") },
   { label: "카레", thumbnailUrl: ytThumb("DaJSUDxzjTg") },
-  { label: "다이어트 바스크치즈케이크", thumbnailUrl: ytThumb("dyc7sc29NFE") },
+  // 다이어트 쪽 예시. 12/3 주재료 지시를 넣은 뒤 다음 끼니가 닭가슴살 볶음밥, 카레, 샐러드로 이어지는 걸 확인함.
+  { label: "닭가슴살 덮밥", thumbnailUrl: ytThumb("kjscvQb8a5M") },
 ];
 // 사 둔 재료로 들어온 사람을 위한 예시. 12/3 앱에 재료 한 단어씩 넣어 보고, 코스가 그 재료로 이어지는 것만 골랐다(우유는 다른 재료로 새서 뺐다).
 const EXAMPLE_INGREDIENTS: ExamplePick[] = [
@@ -509,14 +510,14 @@ export function TonightFunnel({
               <p className="mb-2.5 text-[13px] font-semibold text-muted">
                 {isIngredientMode ? "추천 재료" : "추천 메뉴"}
               </p>
-              {/* 토스처럼 가로로 넘기는 한 줄. 세로로 길어지지 않아 아래 버튼에 가리지 않는다. */}
-              <div className="-mx-6 flex gap-2.5 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {/* 한 줄에 다 들어가게 둔다. 옆으로 넘기게 했더니 잘린 타일이 깨진 화면처럼 보이고 PC에서는 넘기기도 어려웠다. */}
+              <div className={`grid gap-2.5 ${isIngredientMode ? "grid-cols-3" : "grid-cols-4"}`}>
                 {exampleChips.map((pick) => (
                   <button
                     key={pick.label}
                     type="button"
                     onClick={() => handlePickExample(pick.label)}
-                    className="flex w-[104px] shrink-0 flex-col text-left transition-transform active:scale-[0.97]"
+                    className="flex min-w-0 flex-col rounded-xl text-left transition-transform outline-none focus-visible:ring-2 focus-visible:ring-point active:scale-[0.97]"
                   >
                     <span className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-surface">
                       <Image
@@ -524,7 +525,7 @@ export function TonightFunnel({
                         alt=""
                         fill
                         unoptimized
-                        sizes="104px"
+                        sizes="120px"
                         // 쇼츠 썸네일은 4:3 안에 세로 영상이 가운데 있고 양옆이 흐리게 채워져 있어서, 가운데만 보이게 조금 키운다.
                         className="scale-[1.34] object-cover"
                       />
