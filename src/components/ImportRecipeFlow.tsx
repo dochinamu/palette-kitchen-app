@@ -654,9 +654,9 @@ export function ImportRecipeFlow() {
 
               {!showAutoSaving && (
                 <p className="mt-8 text-sm leading-relaxed text-muted">
-                  위의 닫기를 누르거나 다른 화면으로 가도 계속 읽어요.
+                  다른 화면을 봐도 괜찮아요.
                   <br />
-                  다 읽으면 바로 담아 둘게요.
+                  다 되면 내 코스에 들어가 있어요.
                 </p>
               )}
             </main>

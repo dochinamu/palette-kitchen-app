@@ -77,7 +77,7 @@ export function CourseView() {
     [user, recipes, courseId],
   );
   const rootName = meals[0] ? getPlaylistItemName(meals[0]) : "";
-  // 코스(번호와 끼니 수)에는 담은 끼니만. 찾아 둔 다음 끼니는 아래 "이어 먹을 메뉴"에 따로.
+  // 코스(번호와 끼니 수)에는 담은 끼니만. 찾아 둔 다음 끼니는 아래 "다음엔 뭐 먹을까요?"에 따로.
   const savedMeals = meals.filter((meal) => meal.kind === "saved");
   const suggestions = meals.filter((meal) => meal.kind === "suggestion");
 
@@ -275,14 +275,14 @@ export function CourseView() {
             {suggestions.length > 0 && (
               <section className="mt-9">
                 <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">
-                  이어 먹을 메뉴
+                  다음엔 뭐 먹을까요?
                 </h2>
                 <p
                   className={`mt-1 text-[13px] ${limitNotice ? "text-danger" : "text-muted"}`}
                 >
                   {limitNotice
                     ? IMPORT_EXHAUSTED_MESSAGE
-                    : "담기를 누르면 레시피를 읽어서 코스에 담아요. 번개 하나를 써요."}
+                    : "먹고 싶은 걸 골라 담으면 이 코스에 이어져요."}
                 </p>
                 <ul className="mt-2 flex flex-col">{suggestions.map(renderMeal)}</ul>
               </section>

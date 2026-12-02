@@ -356,7 +356,7 @@ export function TonightFunnel({
         먹고 싶은 날
       </h1>
       <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
-        지금 있는 재료로 다른 한 끼를 찾아 드려요
+        있는 재료로도 오늘은 다른 걸 먹을 수 있어요
       </p>
       <div className="mt-10 flex flex-col gap-3">
         {ENTRY_CHOICES.map((choice) => (

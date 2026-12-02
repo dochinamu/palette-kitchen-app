@@ -45,7 +45,7 @@ export function RemainingImportsBadge() {
         <div className="absolute top-full right-0 z-30 mt-2 w-max max-w-[240px] rounded-xl bg-foreground px-3.5 py-2.5 text-[13px] leading-snug break-keep text-white shadow-lg">
           {isExhausted
             ? IMPORT_EXHAUSTED_MESSAGE
-            : `번개 붙은 버튼으로 레시피를 담으면 하나씩 써요. 하루 ${quota.limit}번, 자정에 다시 채워져요.`}
+            : `레시피는 하루에 ${quota.limit}개까지 담을 수 있어요. 자정에 다시 채워져요.`}
         </div>
       )}
     </div>
