@@ -449,7 +449,7 @@ export function TonightFunnel({
         <main className={isSheet ? "px-6 pt-2" : "px-6 pt-7"}>
           {backButton}
           <h1 className="mt-3 text-[24px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
-            {isIngredientMode ? "사 둔 재료가 있어요" : "먹고 싶은 메뉴가 있어요"}
+            {isIngredientMode ? "어떤 재료로 해 먹을까요?" : "먹고 싶은 메뉴가 있어요"}
           </h1>
 
           <div className="mt-8 flex items-end gap-3 border-b-2 border-line pb-3 transition-colors focus-within:border-point">
@@ -491,15 +491,31 @@ export function TonightFunnel({
           )}
 
           {!trimmedInput && (
-            <div className="mt-6 flex flex-wrap gap-2">
+            // 누르면 바로 시작하는 예시라, 여러 개 고르는 태그처럼 보이지 않게 첫 화면 세 갈래와 같은 줄 모양으로 둔다.
+            <div className="mt-6 flex flex-col gap-2">
               {exampleChips.map((menu) => (
                 <button
                   key={menu}
                   type="button"
                   onClick={() => handlePickExample(menu)}
-                  className="rounded-full bg-surface px-4 py-2.5 text-[15px] font-medium text-foreground transition-[transform,background-color] active:scale-[0.97] active:bg-surface-pressed"
+                  className="flex w-full items-center justify-between rounded-xl border border-line bg-background px-4 py-3.5 text-left text-[16px] font-medium text-foreground transition-[transform,background-color] active:scale-[0.98] active:bg-surface"
                 >
                   {menu}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-4 w-4 shrink-0 text-hint"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M9 5L16 12L9 19"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </button>
               ))}
             </div>
