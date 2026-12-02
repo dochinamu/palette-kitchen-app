@@ -25,9 +25,21 @@ import type { CourseVideo, Recipe } from "@/types/recipe";
 
 const MAX_MENU_LENGTH = 30;
 // 뭘 먹을지 바로 안 떠오르는 사람을 위한 예시. 재료를 묶음으로 사게 되는 메뉴라 이어 먹기의 첫 끼로 맞는다.
-const EXAMPLE_MENUS = ["김치찌개", "제육볶음", "카레", "다이어트 바스크치즈케이크"];
+type ExamplePick = { label: string; thumbnailUrl: string };
+const ytThumb = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+// 사진은 그 이름으로 앱이 실제로 찾아 담았던 영상(12/3 menu_video_cache와 담긴 레시피에서 가져옴).
+const EXAMPLE_MENUS: ExamplePick[] = [
+  { label: "김치찌개", thumbnailUrl: ytThumb("hUIVgRqJ8OY") },
+  { label: "제육볶음", thumbnailUrl: ytThumb("BvCIawI0yLY") },
+  { label: "카레", thumbnailUrl: ytThumb("DaJSUDxzjTg") },
+  { label: "다이어트 바스크치즈케이크", thumbnailUrl: ytThumb("dyc7sc29NFE") },
+];
 // 사 둔 재료로 들어온 사람을 위한 예시. 12/3 앱에 재료 한 단어씩 넣어 보고, 코스가 그 재료로 이어지는 것만 골랐다(우유는 다른 재료로 새서 뺐다).
-const EXAMPLE_INGREDIENTS = ["양배추", "계란", "두부"];
+const EXAMPLE_INGREDIENTS: ExamplePick[] = [
+  { label: "양배추", thumbnailUrl: ytThumb("x3sDN1EAjnc") },
+  { label: "계란", thumbnailUrl: ytThumb("A4anjbzpUmI") },
+  { label: "두부", thumbnailUrl: ytThumb("2KoUycJinko") },
+];
 
 type EntryMode = "pick" | "menu" | "ingredient" | "example";
 
@@ -491,37 +503,38 @@ export function TonightFunnel({
           )}
 
           {!trimmedInput && (
-            // 누르면 바로 시작하는 예시라, 여러 개 고르는 태그처럼 보이지 않게 첫 화면 세 갈래와 같은 줄 모양으로 둔다.
+            // 누르면 바로 시작하는 예시라, 여러 개 고르는 태그처럼 보이지 않게 사진 타일로 둔다(토스 홈 추천 서비스 모양).
             // 이름표는 토스 송금 화면의 "최근 보낸 계좌"처럼 짧게 붙여 입력칸과 둘 중 하나라는 게 읽히게 한다.
-            <div className="mt-7 flex flex-col gap-2">
-              <p className="mb-1 text-[13px] font-semibold text-muted">
+            <div className="mt-7">
+              <p className="mb-2.5 text-[13px] font-semibold text-muted">
                 {isIngredientMode ? "추천 재료" : "추천 메뉴"}
               </p>
-              {exampleChips.map((menu) => (
-                <button
-                  key={menu}
-                  type="button"
-                  onClick={() => handlePickExample(menu)}
-                  className="flex w-full items-center justify-between rounded-xl border border-line bg-background px-4 py-3.5 text-left text-[16px] font-medium text-foreground transition-[transform,background-color] active:scale-[0.98] active:bg-surface"
-                >
-                  {menu}
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4 shrink-0 text-hint"
-                    aria-hidden="true"
+              {/* 토스처럼 가로로 넘기는 한 줄. 세로로 길어지지 않아 아래 버튼에 가리지 않는다. */}
+              <div className="-mx-6 flex gap-2.5 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {exampleChips.map((pick) => (
+                  <button
+                    key={pick.label}
+                    type="button"
+                    onClick={() => handlePickExample(pick.label)}
+                    className="flex w-[104px] shrink-0 flex-col text-left transition-transform active:scale-[0.97]"
                   >
-                    <path
-                      d="M9 5L16 12L9 19"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-              ))}
+                    <span className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-surface">
+                      <Image
+                        src={pick.thumbnailUrl}
+                        alt=""
+                        fill
+                        unoptimized
+                        sizes="104px"
+                        // 쇼츠 썸네일은 4:3 안에 세로 영상이 가운데 있고 양옆이 흐리게 채워져 있어서, 가운데만 보이게 조금 키운다.
+                        className="scale-[1.34] object-cover"
+                      />
+                    </span>
+                    <span className="mt-1.5 line-clamp-2 text-[14px] leading-snug font-medium text-foreground">
+                      {pick.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </main>

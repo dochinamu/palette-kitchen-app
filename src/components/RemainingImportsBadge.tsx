@@ -29,7 +29,7 @@ export function RemainingImportsBadge() {
       <button
         type="button"
         onClick={() => setIsHintOpen((open) => !open)}
-        aria-label={`오늘 담기 ${quota.remaining}번 남음`}
+        aria-label={`오늘 담기 ${quota.remaining}번 남았어요`}
         className="flex h-10 items-center gap-1.5 rounded-full border border-line bg-background pr-3.5 pl-3 active:bg-surface"
       >
         <BoltIcon muted={isExhausted} />
@@ -38,7 +38,7 @@ export function RemainingImportsBadge() {
             isExhausted ? "text-muted" : "text-foreground"
           }`}
         >
-          {quota.remaining}번 남음
+          담기 {quota.remaining}번
         </span>
       </button>
       {isHintOpen && (
