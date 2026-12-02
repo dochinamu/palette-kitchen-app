@@ -6,6 +6,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { fredoka } from "@/app/fonts";
 import { track } from "@/lib/track";
@@ -25,6 +26,36 @@ import type { CourseVideo, Recipe } from "@/types/recipe";
 const MAX_MENU_LENGTH = 30;
 // 뭘 먹을지 바로 안 떠오르는 사람을 위한 예시. 재료를 묶음으로 사게 되는 메뉴라 이어 먹기의 첫 끼로 맞는다.
 const EXAMPLE_MENUS = ["김치찌개", "제육볶음", "카레", "다이어트 바스크치즈케이크"];
+// 사 둔 재료로 들어온 사람을 위한 예시. 12/3 앱에 재료 한 단어씩 넣어 보고, 코스가 그 재료로 이어지는 것만 골랐다(우유는 다른 재료로 새서 뺐다).
+const EXAMPLE_INGREDIENTS = ["양배추", "계란", "두부"];
+
+type EntryMode = "pick" | "menu" | "ingredient" | "example";
+
+const ENTRY_CHOICES: { mode: Exclude<EntryMode, "pick">; label: string }[] = [
+  { mode: "menu", label: "먹고 싶은 메뉴가 있어요" },
+  { mode: "ingredient", label: "사 둔 재료가 있어요" },
+  { mode: "example", label: "예시부터 볼래요" },
+];
+
+// 12/3 앱에 "양배추"를 넣어 실제로 나온 코스(참치마요덮밥은 양배추를 안 써서 뺐다). 보기만 하는 예시라 담기 횟수를 쓰지 않는다.
+const EXAMPLE_COURSE_INGREDIENT = "양배추";
+const EXAMPLE_COURSE: { name: string; thumbnailUrl: string; shared: string[] | null }[] = [
+  {
+    name: "성시경 양배추볶음",
+    thumbnailUrl: "https://i.ytimg.com/vi/x3sDN1EAjnc/hqdefault.jpg",
+    shared: null,
+  },
+  {
+    name: "양배추계란덮밥",
+    thumbnailUrl: "https://i.ytimg.com/vi/iKGeESYycHU/hqdefault.jpg",
+    shared: ["양배추", "간장"],
+  },
+  {
+    name: "양배추라면",
+    thumbnailUrl: "https://i.ytimg.com/vi/hEw26-JEhcg/hqdefault.jpg",
+    shared: ["양배추", "청양고추"],
+  },
+];
 
 function looksLikeLink(text: string): boolean {
   const trimmed = text.trim();
@@ -72,6 +103,8 @@ export function TonightFunnel({
   const [savedRecipes, setSavedRecipes] = useState<Recipe[]>([]);
 
   const [inputText, setInputText] = useState(initialText);
+  // 처음 온 사람은 세 가지 중 하나를 먼저 고른다. 검색어를 들고 열린 창은 바로 메뉴 입력으로.
+  const [mode, setMode] = useState<EntryMode>(initialText ? "menu" : "pick");
   const [isFindingVideo, setIsFindingVideo] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
@@ -163,7 +196,7 @@ export function TonightFunnel({
 
   function handlePickExample(menu: string) {
     setInputText(menu);
-    track("example_menu", { menu });
+    track("example_menu", { menu, mode });
     void startFromText(menu, "example");
   }
 
@@ -179,6 +212,7 @@ export function TonightFunnel({
       kind: isRecipeText ? "text" : looksLikeLink(text) ? "link" : "menu",
       text: text.slice(0, 200),
       how,
+      mode,
       where: isSheet ? "sheet" : "home",
     });
     (document.activeElement as HTMLElement | null)?.blur();
@@ -265,24 +299,160 @@ export function TonightFunnel({
     }
   }
 
-  const formNode = (
-      <form
-        onSubmit={handleSubmit}
-        className={`flex flex-1 flex-col bg-background ${
-          isSheet ? "" : "mt-2 rounded-t-[28px]"
-        }`}
-      >
-        <main className={isSheet ? "px-6 pt-2" : "px-6 pt-9"}>
-          <h1 className="text-[26px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
-            오늘 저녁,
-            <br />
-            뭐가 먹고 싶어요?
-          </h1>
-          <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
-            고른 한 끼의 재료로 다음 끼니까지 이어 드려요
-          </p>
+  function pickMode(next: Exclude<EntryMode, "pick">) {
+    track("entry_pick", { choice: next, where: isSheet ? "sheet" : "home" });
+    setErrorMessage("");
+    setMode(next);
+  }
 
-          <div className="mt-10 flex items-end gap-3 border-b-2 border-line pb-3 transition-colors focus-within:border-point">
+  function backToPick() {
+    setInputText("");
+    setErrorMessage("");
+    setMode("pick");
+  }
+
+  const backButton = (
+    <button
+      type="button"
+      onClick={backToPick}
+      className="-ml-1 flex items-center gap-1 py-1 text-[15px] font-medium text-muted active:opacity-60"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="h-4 w-4"
+        aria-hidden="true"
+      >
+        <path
+          d="M15 5L8 12L15 19"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      다시 고르기
+    </button>
+  );
+
+  const pickNode = (
+    <main className={isSheet ? "px-6 pt-2" : "px-6 pt-9"}>
+      <h1 className="text-[26px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
+        오늘은 좀 색다르게
+        <br />
+        먹고 싶은 날
+      </h1>
+      <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
+        지금 있는 재료로 다른 한 끼를 찾아 드려요
+      </p>
+      <div className="mt-10 flex flex-col gap-3">
+        {ENTRY_CHOICES.map((choice) => (
+          <button
+            key={choice.mode}
+            type="button"
+            onClick={() => pickMode(choice.mode)}
+            className="flex w-full items-center justify-between rounded-2xl bg-surface px-5 py-5 text-left text-[17px] font-semibold text-foreground transition-[transform,background-color] active:scale-[0.98] active:bg-surface-pressed"
+          >
+            {choice.label}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-5 w-5 shrink-0 text-hint"
+              aria-hidden="true"
+            >
+              <path
+                d="M9 5L16 12L9 19"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        ))}
+      </div>
+    </main>
+  );
+
+  const exampleNode = (
+    <div className="flex flex-1 flex-col">
+      <main className={isSheet ? "px-6 pt-2" : "px-6 pt-7"}>
+        {backButton}
+        <h1 className="mt-3 text-[24px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+          {EXAMPLE_COURSE_INGREDIENT} 코스
+        </h1>
+        <p className="mt-1 text-[15px] text-muted">{EXAMPLE_COURSE.length}끼</p>
+        <ol className="mt-4 flex flex-col">
+          {EXAMPLE_COURSE.map((meal, index) => (
+            <li key={meal.name} className="border-b border-line last:border-b-0">
+              <div className="flex items-center gap-3.5 py-3">
+                <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point-ink">
+                  {index + 1}
+                </span>
+                <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-xl bg-surface">
+                  <Image
+                    src={meal.thumbnailUrl}
+                    alt=""
+                    fill
+                    unoptimized
+                    sizes="120px"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-[16px] leading-snug font-medium text-foreground">
+                    {meal.name}
+                  </p>
+                  {meal.shared && (
+                    <p className="mt-1 truncate text-[13px] text-muted">
+                      이어 쓰는 재료 {meal.shared.join(", ")}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          onClick={() => pickMode("ingredient")}
+          className="mt-6 text-[15px] font-medium text-muted underline underline-offset-4 active:opacity-60"
+        >
+          다른 재료로 할래요
+        </button>
+      </main>
+      <div className="sticky bottom-0 mt-auto bg-background px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          disabled={isFindingVideo}
+          onClick={() => {
+            track("example_course_start", { ingredient: EXAMPLE_COURSE_INGREDIENT });
+            setMode("ingredient");
+            setInputText(EXAMPLE_COURSE_INGREDIENT);
+            void startFromText(EXAMPLE_COURSE_INGREDIENT, "example");
+          }}
+          className="h-14 w-full rounded-2xl bg-point text-[17px] font-semibold text-white transition-[transform,opacity] active:scale-[0.98] disabled:opacity-80 disabled:active:scale-100"
+        >
+          {isFindingVideo ? "영상을 찾고 있어요" : `${EXAMPLE_COURSE_INGREDIENT}로 시작하기`}
+        </button>
+      </div>
+    </div>
+  );
+
+  const isIngredientMode = mode === "ingredient";
+  const exampleChips = isIngredientMode ? EXAMPLE_INGREDIENTS : EXAMPLE_MENUS;
+
+  const inputNode = (
+    <>
+        <main className={isSheet ? "px-6 pt-2" : "px-6 pt-7"}>
+          {backButton}
+          <h1 className="mt-3 text-[24px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
+            {isIngredientMode ? "사 둔 재료가 있어요" : "먹고 싶은 메뉴가 있어요"}
+          </h1>
+
+          <div className="mt-8 flex items-end gap-3 border-b-2 border-line pb-3 transition-colors focus-within:border-point">
             <input
               type="text"
               value={inputText}
@@ -299,13 +469,13 @@ export function TonightFunnel({
                   void startFromText(pasted.trim(), "typed");
                 }
               }}
-              placeholder="메뉴 이름, 링크, 레시피 글"
+              placeholder={isIngredientMode ? "재료 이름" : "메뉴 이름, 링크, 레시피 글"}
               enterKeyHint="go"
               autoComplete="off"
               disabled={isFindingVideo}
               className="min-w-0 flex-1 bg-transparent text-[22px] font-semibold tracking-[-0.01em] text-foreground placeholder:font-medium placeholder:text-hint focus:outline-none disabled:opacity-60"
             />
-            {!trimmedInput && (
+            {!trimmedInput && !isIngredientMode && (
               <button
                 type="button"
                 onClick={() => void handlePaste()}
@@ -322,7 +492,7 @@ export function TonightFunnel({
 
           {!trimmedInput && (
             <div className="mt-6 flex flex-wrap gap-2">
-              {EXAMPLE_MENUS.map((menu) => (
+              {exampleChips.map((menu) => (
                 <button
                   key={menu}
                   type="button"
@@ -351,6 +521,17 @@ export function TonightFunnel({
                 : "레시피 찾기"}
           </button>
         </div>
+    </>
+  );
+
+  const formNode = (
+      <form
+        onSubmit={handleSubmit}
+        className={`flex flex-1 flex-col bg-background ${
+          isSheet ? "" : "mt-2 rounded-t-[28px]"
+        }`}
+      >
+        {mode === "pick" ? pickNode : mode === "example" ? exampleNode : inputNode}
       </form>
   );
 
