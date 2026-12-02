@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { suggestCourseMenus } from "@/lib/course-menus";
 import { getKstTodayStartIso, isUnlimitedUser } from "@/lib/imports";
-import { searchTopYouTubeRecipeVideo } from "@/lib/youtube-search";
+import { searchYouTubeRecipeVideos } from "@/lib/youtube-search";
 import type { CourseMenuSuggestion, RecipeIngredient } from "@/types/recipe";
 
 export const maxDuration = 60;
@@ -151,6 +151,22 @@ export async function POST(request: Request) {
   const withoutVideo: CourseMenuSuggestion[] = [];
   let quotaExceeded = false;
 
+  // 첫 끼 영상과, 앞 메뉴에 이미 붙인 영상은 다시 쓰지 않는다.
+  // (닭가슴살 덮밥 다음 끼니 "닭가슴살 볶음밥"이 첫 끼와 같은 영상으로 잡혀 코스 화면에서 사라진 적이 있다.)
+  const usedVideoIds = new Set<string>();
+  const sourceRecipeId =
+    typeof rawBody.recipeId === "string" ? rawBody.recipeId.trim() : "";
+  if (sourceRecipeId) {
+    const { data: sourceRecipe } = await supabase
+      .from("recipes")
+      .select("video_id")
+      .eq("id", sourceRecipeId)
+      .maybeSingle();
+    if (sourceRecipe && typeof sourceRecipe.video_id === "string") {
+      usedVideoIds.add(sourceRecipe.video_id);
+    }
+  }
+
   for (const candidate of menuResult.menus) {
     if (withVideo.length >= MAX_COURSE_MENUS) {
       break;
@@ -166,7 +182,7 @@ export async function POST(request: Request) {
 
     let searchResult;
     try {
-      searchResult = await searchTopYouTubeRecipeVideo(candidate.name);
+      searchResult = await searchYouTubeRecipeVideos(candidate.name, 5);
     } catch (error) {
       console.error("[/api/course] YouTube search setup error:", error);
       const message =
@@ -185,10 +201,14 @@ export async function POST(request: Request) {
       continue;
     }
 
-    if (searchResult.ok && searchResult.video) {
+    const video = searchResult.ok
+      ? (searchResult.videos.find((item) => !usedVideoIds.has(item.video_id)) ?? null)
+      : null;
+    if (video) {
+      usedVideoIds.add(video.video_id);
       withVideo.push({
         ...candidate,
-        video: searchResult.video,
+        video,
       });
     } else {
       withoutVideo.push({
