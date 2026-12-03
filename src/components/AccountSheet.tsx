@@ -11,6 +11,7 @@ import {
   getBrowserEnvSnapshot,
   subscribeBrowserEnv,
 } from "@/lib/browser-env";
+import { hasStoredInvite } from "@/lib/invite";
 import {
   continueWithGoogle,
   signOutToAnonymousSession,
@@ -125,6 +126,12 @@ export function AccountSheet({
                 <p className="mt-2 text-sm leading-relaxed text-muted">
                   구글 계정으로 계속하면 폰을 바꾸거나 홈 화면 아이콘으로 열어도 담은 레시피가 그대로 보여요.
                 </p>
+
+                {hasStoredInvite() && (
+                  <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">
+                    사전 신청 혜택도 구글 계정으로 계속하면 바로 적용돼요.
+                  </p>
+                )}
 
                 {errorMessage && (
                   <p className="mt-3 rounded-xl bg-point-light px-3.5 py-2.5 text-xs leading-relaxed text-foreground">

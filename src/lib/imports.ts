@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type ImportSource =
   | "youtube"
@@ -10,7 +10,7 @@ export type ImportSource =
 
 export const DAILY_IMPORT_LIMIT = 5;
 export const DAILY_IMPORT_LIMIT_ERROR =
-  "오늘 가져올 수 있는 횟수(5번)를 다 썼어요. 내일 다시 시도해 주세요.";
+  "오늘 담을 수 있는 횟수를 다 썼어요. 내일 다시 시도해 주세요.";
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
@@ -35,6 +35,35 @@ export function isUnlimitedUser(
     .map((id) => id.trim())
     .filter((id) => id.length > 0)
     .includes(userId);
+}
+
+/**
+ * 이 사용자의 오늘 담기 한도. 초대 링크로 받은 혜택(user_perks, migrations/012)이
+ * 살아 있으면 그 숫자(null 이면 제한 없음), 아니면 DAILY_IMPORT_LIMIT.
+ * 읽다 실패하면 기본값으로 간다.
+ */
+async function getDailyImportLimit(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("user_perks")
+    .select("daily_import_limit")
+    .eq("user_id", userId)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+
+  if (error) {
+    console.error("[imports] Failed to read user perks:", error);
+    return DAILY_IMPORT_LIMIT;
+  }
+  if (!data) {
+    return DAILY_IMPORT_LIMIT;
+  }
+  if (data.daily_import_limit === null) {
+    return null;
+  }
+  return Math.max(DAILY_IMPORT_LIMIT, data.daily_import_limit);
 }
 
 export interface ImportRecordInput {
@@ -66,7 +95,8 @@ function extractBearerToken(request: Request): string | null {
 
 /**
  * Verifies the caller's Supabase session token, checks today's (KST) successful
- * import count (ok = true, recipe_count > 0) against DAILY_IMPORT_LIMIT, and
+ * import count (ok = true, recipe_count > 0) against the user's daily limit
+ * (DAILY_IMPORT_LIMIT, or a larger one from an invite perk), and
  * returns a recorder bound to that user. Users listed in UNLIMITED_USER_IDS
  * bypass the daily limit.
  */
@@ -117,9 +147,11 @@ export async function createImportGuard(
       .gt("recipe_count", 0)
       .gte("created_at", todayStartIso);
 
+    const dailyLimit = await getDailyImportLimit(supabase, user.id);
+
     if (countError) {
       console.error("[imports] Failed to count daily imports:", countError);
-    } else if ((count ?? 0) >= DAILY_IMPORT_LIMIT) {
+    } else if (dailyLimit !== null && (count ?? 0) >= dailyLimit) {
       return {
         isLimited: true,
         record: async () => {},
@@ -191,10 +223,14 @@ export async function getImportQuota(request: Request): Promise<ImportQuota | nu
   }
 
   const used = count ?? 0;
+  const limit = await getDailyImportLimit(supabase, user.id);
+  if (limit === null) {
+    return { unlimited: true, limit: DAILY_IMPORT_LIMIT, used, remaining: DAILY_IMPORT_LIMIT };
+  }
   return {
     unlimited: false,
-    limit: DAILY_IMPORT_LIMIT,
+    limit,
     used,
-    remaining: Math.max(0, DAILY_IMPORT_LIMIT - used),
+    remaining: Math.max(0, limit - used),
   };
 }

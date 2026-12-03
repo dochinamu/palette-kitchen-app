@@ -29,7 +29,7 @@ const ImportQuotaContext = createContext<ImportQuotaValue>({
   isExhausted: false,
 });
 
-export const IMPORT_EXHAUSTED_MESSAGE = "오늘은 다 썼어요. 자정에 다시 5번이 채워져요.";
+export const IMPORT_EXHAUSTED_MESSAGE = "오늘은 다 썼어요. 자정에 다시 채워져요.";
 
 /** 오늘 남은 담기 횟수를 한 곳에서 가져와 위 띠 알약과 번개 붙은 버튼이 같이 쓴다. */
 export function ImportQuotaProvider({ children }: { children: ReactNode }) {

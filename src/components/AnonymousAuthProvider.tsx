@@ -11,6 +11,7 @@ import type { User } from "@supabase/supabase-js";
 import { getInAppBrowser } from "@/lib/browser-env";
 import { claimMergeTicket, prepareMergeTicket } from "@/lib/account-merge";
 import { describeUrlForDebug, pushAuthDebug } from "@/lib/auth-debug";
+import { captureInviteFromUrl, redeemStoredInvite } from "@/lib/invite";
 import { getIdentityAlreadyExistsCleanHref } from "@/lib/oauth-error";
 import {
   ensureAnonymousSession,
@@ -50,6 +51,7 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    captureInviteFromUrl();
     pushAuthDebug(`load ${describeUrlForDebug(window.location.href)}`);
     void supabase.auth.initialize().then(({ error }) => {
       pushAuthDebug(`initialize ${error ? `error: ${error.message}` : "ok"}`);
@@ -85,6 +87,10 @@ export function AnonymousAuthProvider({ children }: { children: ReactNode }) {
         }
         if (anonymousUser && !switchHref) {
           void logVisit(supabase, anonymousUser);
+        }
+        if (anonymousUser && !switchHref) {
+          // 담기 한도를 읽기 전에 붙여야 첫 화면부터 늘어난 횟수가 보인다.
+          await redeemStoredInvite(supabase, anonymousUser);
         }
         if (anonymousUser && !anonymousUser.is_anonymous) {
           const moved = await claimMergeTicket(supabase);
