@@ -50,25 +50,38 @@ const ENTRY_CHOICES: { mode: Exclude<EntryMode, "pick">; label: string }[] = [
   { mode: "example", label: "예시부터 볼래요" },
 ];
 
-// 12/3 앱에 "양배추"를 넣어 실제로 나온 코스(참치마요덮밥은 양배추를 안 써서 뺐다). 보기만 하는 예시라 담기 횟수를 쓰지 않는다.
-const EXAMPLE_COURSE_INGREDIENT = "양배추";
-const EXAMPLE_COURSE: { name: string; thumbnailUrl: string; shared: string[] | null }[] = [
-  {
-    name: "성시경 양배추볶음",
-    thumbnailUrl: "https://i.ytimg.com/vi/x3sDN1EAjnc/hqdefault.jpg",
-    shared: null,
+type ExampleCourse = {
+  ingredient: string;
+  meals: { name: string; thumbnailUrl: string; shared: string[] | null }[];
+};
+// 보기만 하는 예시라 담기 횟수를 쓰지 않는다.
+const EXAMPLE_COURSES = {
+  // 12/3 앱에 "양배추"를 넣어 실제로 나온 코스(참치마요덮밥은 양배추를 안 써서 뺐다).
+  cabbage: {
+    ingredient: "양배추",
+    meals: [
+      { name: "성시경 양배추볶음", thumbnailUrl: ytThumb("x3sDN1EAjnc"), shared: null },
+      { name: "양배추계란덮밥", thumbnailUrl: ytThumb("iKGeESYycHU"), shared: ["양배추", "간장"] },
+      { name: "양배추라면", thumbnailUrl: ytThumb("hEw26-JEhcg"), shared: ["양배추", "청양고추"] },
+    ],
   },
-  {
-    name: "양배추계란덮밥",
-    thumbnailUrl: "https://i.ytimg.com/vi/iKGeESYycHU/hqdefault.jpg",
-    shared: ["양배추", "간장"],
+  // 12/3 앱에 "두부"를 넣어 실제로 나온 코스(recipes 2a35f162). 12/8 광고 링크(?start=tofu)로 온 사람에게 바로 보여 준다.
+  tofu: {
+    ingredient: "두부",
+    meals: [
+      { name: "두부찌개", thumbnailUrl: ytThumb("2KoUycJinko"), shared: null },
+      { name: "두부구이", thumbnailUrl: ytThumb("c-vKZQytnrU"), shared: ["두부", "대파"] },
+      { name: "양파볶음", thumbnailUrl: ytThumb("xuO5Gvb83jk"), shared: ["양파", "대파"] },
+      { name: "간장두부조림", thumbnailUrl: ytThumb("1XOxpz9nl0k"), shared: ["두부", "대파"] },
+    ],
   },
-  {
-    name: "양배추라면",
-    thumbnailUrl: "https://i.ytimg.com/vi/hEw26-JEhcg/hqdefault.jpg",
-    shared: ["양배추", "청양고추"],
-  },
-];
+} satisfies Record<string, ExampleCourse>;
+type ExampleCourseKey = keyof typeof EXAMPLE_COURSES;
+const DEFAULT_EXAMPLE_COURSE: ExampleCourseKey = "cabbage";
+
+function isExampleCourseKey(value: string | null): value is ExampleCourseKey {
+  return value !== null && Object.prototype.hasOwnProperty.call(EXAMPLE_COURSES, value);
+}
 
 function looksLikeLink(text: string): boolean {
   const trimmed = text.trim();
@@ -118,6 +131,9 @@ export function TonightFunnel({
   const [inputText, setInputText] = useState(initialText);
   // 처음 온 사람은 세 가지 중 하나를 먼저 고른다. 검색어를 들고 열린 창은 바로 메뉴 입력으로.
   const [mode, setMode] = useState<EntryMode>(initialText ? "menu" : "pick");
+  const [exampleKey, setExampleKey] = useState<ExampleCourseKey>(DEFAULT_EXAMPLE_COURSE);
+  // 예시 코스에 어떻게 왔는지. ad: 광고 링크(?start=)로 바로, pick: 첫 화면에서 "예시부터 볼래요".
+  const [exampleEntry, setExampleEntry] = useState<"ad" | "pick">("pick");
   const [isFindingVideo, setIsFindingVideo] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
@@ -147,6 +163,43 @@ export function TonightFunnel({
       active = false;
     };
   }, [router, isSheet]);
+
+  // 광고 링크(?start=tofu)로 들어오면 세 갈래를 건너뛰고 광고 속 재료의 예시 코스를 바로 보여 준다.
+  useEffect(() => {
+    if (isSheet || initialText) {
+      return;
+    }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) {
+        return;
+      }
+      const start = new URLSearchParams(window.location.search).get("start");
+      if (!isExampleCourseKey(start)) {
+        return;
+      }
+      setExampleKey(start);
+      setExampleEntry("ad");
+      setMode("example");
+    });
+    return () => {
+      active = false;
+    };
+  }, [isSheet, initialText]);
+
+  const exampleCourse = EXAMPLE_COURSES[exampleKey];
+
+  // 예시 코스가 화면에 보일 때마다 한 번 남긴다.
+  useEffect(() => {
+    if (mode !== "example") {
+      return;
+    }
+    track("example_course_view", {
+      ingredient: exampleCourse.ingredient,
+      entry: exampleEntry,
+      where: isSheet ? "sheet" : "home",
+    });
+  }, [mode, exampleCourse.ingredient, exampleEntry, isSheet]);
 
   // 이미 담은 영상이면 다시 읽지 않고 그 레시피로 바로 간다.
   useEffect(() => {
@@ -314,6 +367,10 @@ export function TonightFunnel({
 
   function pickMode(next: Exclude<EntryMode, "pick">) {
     track("entry_pick", { choice: next, where: isSheet ? "sheet" : "home" });
+    if (next === "example") {
+      setExampleKey(DEFAULT_EXAMPLE_COURSE);
+      setExampleEntry("pick");
+    }
     setErrorMessage("");
     setMode(next);
   }
@@ -394,11 +451,11 @@ export function TonightFunnel({
       <main className={isSheet ? "px-6 pt-2" : "px-6 pt-7"}>
         {backButton}
         <h1 className="mt-3 text-[24px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
-          {EXAMPLE_COURSE_INGREDIENT} 코스
+          {exampleCourse.ingredient} 코스
         </h1>
-        <p className="mt-1 text-[15px] text-muted">{EXAMPLE_COURSE.length}끼</p>
+        <p className="mt-1 text-[15px] text-muted">{exampleCourse.meals.length}끼</p>
         <ol className="mt-4 flex flex-col">
-          {EXAMPLE_COURSE.map((meal, index) => (
+          {exampleCourse.meals.map((meal, index) => (
             <li key={meal.name} className="border-b border-line last:border-b-0">
               <div className="flex items-center gap-3.5 py-3">
                 <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point-ink">
@@ -441,14 +498,17 @@ export function TonightFunnel({
           type="button"
           disabled={isFindingVideo}
           onClick={() => {
-            track("example_course_start", { ingredient: EXAMPLE_COURSE_INGREDIENT });
+            track("example_course_start", {
+              ingredient: exampleCourse.ingredient,
+              entry: exampleEntry,
+            });
             setMode("ingredient");
-            setInputText(EXAMPLE_COURSE_INGREDIENT);
-            void startFromText(EXAMPLE_COURSE_INGREDIENT, "example");
+            setInputText(exampleCourse.ingredient);
+            void startFromText(exampleCourse.ingredient, "example");
           }}
           className="h-14 w-full rounded-2xl bg-point text-[17px] font-semibold text-white transition-[transform,opacity] active:scale-[0.98] disabled:opacity-80 disabled:active:scale-100"
         >
-          {isFindingVideo ? "영상을 찾고 있어요" : `${EXAMPLE_COURSE_INGREDIENT}로 시작하기`}
+          {isFindingVideo ? "영상을 찾고 있어요" : `${exampleCourse.ingredient}로 시작하기`}
         </button>
       </div>
     </div>
