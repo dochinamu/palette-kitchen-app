@@ -28,6 +28,7 @@ import {
   saveImageRecipes,
   saveImportedRecipes,
 } from "@/lib/recipes";
+import { track } from "@/lib/track";
 import type { Folder, Recipe } from "@/types/recipe";
 
 function looksLikeUrl(text: string): boolean {
@@ -82,7 +83,27 @@ export function ImportRecipeFlow() {
     startImportImagesJob,
     notifyRecipesSaved,
     notifyFolderCreated,
+    startCourseMenuJob,
   } = useImportJobs();
+
+  // 첫 끼를 담으면 다음 끼니 찾기를 뒤에서 바로 돌린다(12/8). 화면은 레시피 상세에 그대로 두고,
+  // 찾은 메뉴는 상세에 작게만 보여 준다. 여러 개를 담았으면 첫 레시피 하나만. 하루 제한은 /api/course가 건다.
+  function autoFindNextMeals(saved: Recipe[]) {
+    const first = saved[0];
+    if (!first || first.course_from || first.ingredients.length === 0) {
+      return;
+    }
+    track("next_menus_start", {
+      recipe_id: first.id,
+      recipe: first.name ?? "",
+      auto: true,
+    });
+    startCourseMenuJob({
+      recipeId: first.id,
+      name: first.name ?? "",
+      ingredients: first.ingredients,
+    });
+  }
 
   const [inputText, setInputText] = useState("");
   const [existingRecipes, setExistingRecipes] = useState<Recipe[]>([]);
@@ -433,6 +454,7 @@ export function ImportRecipeFlow() {
           recipes: recipesToSave,
         });
         notifyRecipesSaved(saved);
+        autoFindNextMeals(saved);
         handleDismissFinished();
         if (shouldOpenAfterSave) {
           openFirstSavedRecipe(saved);
@@ -463,6 +485,7 @@ export function ImportRecipeFlow() {
         recipes: recipesToSave,
       });
       notifyRecipesSaved(saved);
+      autoFindNextMeals(saved);
       handleDismissFinished();
       openFirstSavedRecipe(saved);
     } catch (error) {

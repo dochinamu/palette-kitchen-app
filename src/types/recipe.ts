@@ -35,6 +35,12 @@ export interface CourseMenuSuggestion {
   video: CourseVideo | null;
 }
 
+/** 코스 화면에서 "이 코스로 할게요"로 고른 다음 끼니. */
+export interface CourseSavedMenu {
+  name: string;
+  video_id: string;
+}
+
 export interface CourseApiResponse {
   menus: CourseMenuSuggestion[];
 }
@@ -56,6 +62,8 @@ export interface Recipe {
   course_from: string | null;
   course_suggestions: CourseMenuSuggestion[] | null;
   course_generated_at: string | null;
+  course_saved_at?: string | null;
+  course_saved_menus?: CourseSavedMenu[] | null;
   created_at: string;
   updated_at: string | null;
 }

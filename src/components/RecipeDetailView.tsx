@@ -239,6 +239,31 @@ export function RecipeDetailView() {
     return null;
   }, [recipe, courseTree, courseMeal, courseMenus]);
 
+  // 첫 끼이고 아직 이어 담은 끼니가 없으면, 찾아 둔 다음 끼니를 작은 썸네일로 미리 보여 준다(12/8).
+  // 코스 화면으로 끌고 가지 않고, 원할 때만 들어가게 한다.
+  const coursePreview = useMemo(() => {
+    if (!recipe || recipe.course_from || !courseLink || courseLink.rootId !== recipe.id) {
+      return null;
+    }
+    const savedMealCount = courseTree ? flattenCourseTree(courseTree).length : 1;
+    if (savedMealCount > 1) {
+      return null;
+    }
+    const menus = courseMenus
+      .filter((menu) => menu.video && menu.video.video_id !== recipe.video_id)
+      .slice(0, 3);
+    return menus.length > 0 ? menus : null;
+  }, [recipe, courseLink, courseTree, courseMenus]);
+
+  const previewTrackedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!coursePreview || !recipe || previewTrackedRef.current === recipe.id) {
+      return;
+    }
+    previewTrackedRef.current = recipe.id;
+    track("course_preview_view", { recipe_id: recipe.id, count: coursePreview.length });
+  }, [coursePreview, recipe]);
+
   // "이 재료로 다음 끼니 찾기"를 여기서 눌렀으면, 찾기가 끝나는 대로 코스 화면으로 가서 찾은 메뉴를 보여 준다.
   const goToCourseAfterMenusRef = useRef<string | null>(null);
   const activeCourseMenuStatus = activeCourseMenuJob?.status ?? null;
@@ -578,7 +603,44 @@ export function RecipeDetailView() {
           )}
         </div>
 
-        {courseLink && (
+        {coursePreview ? (
+          <Link
+            href={`/course/${recipe.id}`}
+            onClick={() =>
+              track("course_open", { from: "detail_preview", course_id: recipe.id })
+            }
+            className="mt-5 block rounded-2xl border border-line px-4 pt-3.5 pb-4 active:bg-surface"
+          >
+            <span className="flex items-center justify-between gap-3">
+              <span className="text-[15px] font-semibold text-foreground">
+                이 재료로 이어 먹을 수 있어요
+              </span>
+              <span className="shrink-0 text-sm text-muted">코스 보기</span>
+            </span>
+            <span className="mt-3 grid grid-cols-3 gap-2.5">
+              {coursePreview.map((menu) => (
+                <span key={menu.video?.video_id ?? menu.name} className="min-w-0">
+                  <span className="relative block aspect-video w-full overflow-hidden rounded-lg bg-surface">
+                    {menu.video?.thumbnail_url && (
+                      <Image
+                        src={menu.video.thumbnail_url}
+                        alt=""
+                        fill
+                        unoptimized
+                        sizes="120px"
+                        className="object-cover"
+                      />
+                    )}
+                  </span>
+                  <span className="mt-1.5 block truncate text-[13px] text-foreground">
+                    {menu.name}
+                  </span>
+                </span>
+              ))}
+            </span>
+          </Link>
+        ) : (
+          courseLink && (
           <Link
             href={`/course/${courseLink.rootId}`}
             onClick={() =>
@@ -592,16 +654,15 @@ export function RecipeDetailView() {
             </span>
             <span className="shrink-0 text-muted">코스 보기</span>
           </Link>
+          )
         )}
 
         {recipe.ingredients.length > 0 && courseMenus.length === 0 && (
           <section className="mt-6">
             {isCourseMenuLoading ? (
-              <div className="rounded-xl bg-point-light px-4 py-4 text-center">
-                <p className="text-sm font-semibold text-foreground">
-                  다음 끼니 메뉴를 찾고 있어요
-                </p>
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-placeholder">
+              <div className="rounded-xl border border-line px-4 py-3">
+                <p className="text-[13px] text-muted">이 재료로 이어 먹을 메뉴를 찾고 있어요</p>
+                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-surface">
                   <div
                     className="h-full rounded-full bg-point transition-[width] duration-150 ease-out"
                     style={{

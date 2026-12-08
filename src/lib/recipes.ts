@@ -1,6 +1,7 @@
 import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
 import type {
   CourseMenuSuggestion,
+  CourseSavedMenu,
   CourseVideo,
   ExtractedImageRecipe,
   ExtractedRecipe,
@@ -172,6 +173,9 @@ export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
       typeof row.course_generated_at === "string"
         ? row.course_generated_at
         : null,
+    course_saved_at:
+      typeof row.course_saved_at === "string" ? row.course_saved_at : null,
+    course_saved_menus: parseCourseSavedMenus(row.course_saved_menus),
     created_at: typeof row.created_at === "string" ? row.created_at : "",
     updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
   };
@@ -582,4 +586,42 @@ export async function updateRecipeCourseSuggestions(params: {
   }
 
   return normalizeRecipeRow(data as Record<string, unknown>);
+}
+
+function parseCourseSavedMenus(value: unknown): CourseSavedMenu[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") {
+      return [];
+    }
+    const { name, video_id } = item as { name?: unknown; video_id?: unknown };
+    return typeof name === "string" && typeof video_id === "string"
+      ? [{ name, video_id }]
+      : [];
+  });
+}
+
+/** 코스 화면 "이 코스로 할게요": 고른 다음 끼니를 첫 끼 레시피에 남긴다. */
+export async function updateRecipeCourseSaved(params: {
+  recipeId: string;
+  userId: string;
+  menus: CourseSavedMenu[];
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+  const { error } = await supabase
+    .from("recipes")
+    .update({
+      course_saved_menus: params.menus,
+      course_saved_at: new Date().toISOString(),
+    })
+    .eq("id", params.recipeId)
+    .eq("user_id", params.userId);
+  if (error) {
+    throw error;
+  }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -22,9 +22,22 @@ import {
   type CoursePlaylistItem,
 } from "@/lib/course-playlist";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
-import { fetchUserRecipes } from "@/lib/recipes";
+import { fetchUserRecipes, updateRecipeCourseSaved } from "@/lib/recipes";
 import { track } from "@/lib/track";
-import type { Recipe } from "@/types/recipe";
+import type { CourseSavedMenu, Recipe } from "@/types/recipe";
+
+// 장 볼 재료 목록에서 뺄 기본 양념. 이름에 들어 있으면 뺀다(진간장, 꽃소금 등). 물과 밥은 이름이 같을 때만.
+const BASIC_CONTAINS = ["소금", "설탕", "간장", "식용유", "참기름", "후추", "고춧가루", "다진마늘"];
+const BASIC_EXACT = ["물", "밥"];
+
+function normalizeIngredient(name: string): string {
+  return name.replace(/\(.*?\)/g, "").replace(/\s+/g, "").trim();
+}
+
+function isBasicSeasoning(name: string): boolean {
+  const key = normalizeIngredient(name);
+  return BASIC_EXACT.includes(key) || BASIC_CONTAINS.some((basic) => key.includes(basic));
+}
 
 /** 한 코스에 들어 있는 끼니를 차례대로 보여 준다. */
 export function CourseView() {
@@ -80,6 +93,107 @@ export function CourseView() {
   // 코스(번호와 끼니 수)에는 담은 끼니만. 찾아 둔 다음 끼니는 아래 "다음엔 뭐 먹을까요?"에 따로.
   const savedMeals = meals.filter((meal) => meal.kind === "saved");
   const suggestions = meals.filter((meal) => meal.kind === "suggestion");
+
+  const rootRecipe = meals[0]?.kind === "saved" ? meals[0].recipe : null;
+  const savedMenuIds = useMemo(
+    () => new Set((rootRecipe?.course_saved_menus ?? []).map((menu) => menu.video_id)),
+    [rootRecipe],
+  );
+  // 고른 다음 끼니(영상 id). 처음엔 아무것도 안 고른 채로 시작하고, 이미 정해 둔 코스면 그대로 보여 준다.
+  const [pickedOverride, setPickedOverride] = useState<Set<string> | null>(null);
+  const picked = pickedOverride ?? savedMenuIds;
+  const [isSavingCourse, setIsSavingCourse] = useState(false);
+  const [saveCourseError, setSaveCourseError] = useState("");
+  const isPickSaved =
+    savedMenuIds.size > 0 &&
+    picked.size === savedMenuIds.size &&
+    [...picked].every((id) => savedMenuIds.has(id));
+
+  function togglePick(videoId: string) {
+    setSaveCourseError("");
+    setPickedOverride((prev) => {
+      const next = new Set(prev ?? savedMenuIds);
+      if (next.has(videoId)) {
+        next.delete(videoId);
+      } else {
+        next.add(videoId);
+      }
+      return next;
+    });
+  }
+
+  // 이 코스에 필요한 재료: 담은 끼니의 재료와 고른 다음 끼니에 더 필요한 재료. 기본 양념은 뺀다.
+  const shoppingList = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const add = (name: string) => {
+      const key = normalizeIngredient(name);
+      if (!key || seen.has(key) || isBasicSeasoning(name)) {
+        return;
+      }
+      seen.add(key);
+      list.push(name.trim());
+    };
+    for (const meal of savedMeals) {
+      if (meal.kind === "saved") {
+        meal.recipe.ingredients.forEach((ingredient) => add(ingredient.name));
+      }
+    }
+    for (const meal of suggestions) {
+      if (meal.kind === "suggestion" && picked.has(meal.menu.video.video_id)) {
+        meal.menu.extra_ingredients.forEach(add);
+      }
+    }
+    return list;
+  }, [savedMeals, suggestions, picked]);
+
+  // 코스 제안이 화면에 보이면 코스마다 한 번 남긴다(개선 2 측정의 분모).
+  const viewTrackedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (isLoading || suggestions.length === 0 || viewTrackedRef.current === courseId) {
+      return;
+    }
+    viewTrackedRef.current = courseId;
+    track("course_view", { course_id: courseId, suggestions: suggestions.length });
+    if (shoppingList.length > 0) {
+      track("ingredient_list_view", { course_id: courseId, count: shoppingList.length });
+    }
+  }, [isLoading, suggestions.length, courseId, shoppingList.length]);
+
+  async function handleSaveCourse() {
+    if (!user || !rootRecipe || picked.size === 0 || isSavingCourse) {
+      return;
+    }
+    const menus: CourseSavedMenu[] = suggestions.flatMap((meal) =>
+      meal.kind === "suggestion" && picked.has(meal.menu.video.video_id)
+        ? [{ name: meal.menu.name, video_id: meal.menu.video.video_id }]
+        : [],
+    );
+    setIsSavingCourse(true);
+    setSaveCourseError("");
+    try {
+      await updateRecipeCourseSaved({ recipeId: rootRecipe.id, userId: user.id, menus });
+      track("course_save", {
+        course_id: rootRecipe.id,
+        picked: menus.length,
+        skipped: suggestions.length - menus.length,
+        menus: menus.map((menu) => menu.name).join(", "),
+      });
+      setRecipes((prev) =>
+        prev.map((item) =>
+          item.id === rootRecipe.id
+            ? { ...item, course_saved_menus: menus, course_saved_at: new Date().toISOString() }
+            : item,
+        ),
+      );
+      setPickedOverride(null);
+    } catch (error) {
+      console.error("Failed to save course:", error);
+      setSaveCourseError("코스를 저장하지 못했어요. 다시 눌러 주세요.");
+    } finally {
+      setIsSavingCourse(false);
+    }
+  }
 
   function getJob(item: CoursePlaylistItem) {
     if (item.kind !== "suggestion") {
@@ -147,9 +261,30 @@ export function CourseView() {
 
     const body = (
       <div className="flex items-center gap-3.5 py-3">
-        <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point-ink">
-          {meal.kind === "saved" ? meal.mealNumber : ""}
-        </span>
+        {meal.kind === "saved" ? (
+          <span className="w-5 shrink-0 text-center text-[15px] font-medium text-point-ink">
+            {meal.mealNumber}
+          </span>
+        ) : (
+          <span
+            aria-hidden="true"
+            className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 ${
+              picked.has(meal.menu.video.video_id)
+                ? "border-point bg-point text-white"
+                : "border-line bg-background text-transparent"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5">
+              <path
+                d="M5 12.5L10 17L19 7.5"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+        )}
         <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-xl bg-surface">
           {imageUrl ? (
             <Image
@@ -181,14 +316,19 @@ export function CourseView() {
           ) : null}
         </div>
         {meal.kind === "suggestion" && !isReading && (
-          <span
-            className={`flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-2.5 text-[13px] font-medium ${
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              handleOpenSuggestion(meal);
+            }}
+            className={`flex shrink-0 items-center gap-1 rounded-full py-1.5 pr-3 pl-2.5 text-[13px] font-medium active:opacity-70 ${
               isExhausted ? "bg-surface text-muted" : "bg-point-light text-foreground"
             }`}
           >
             <BoltIcon className="h-[14px] w-[14px]" muted={isExhausted} />
             담기
-          </span>
+          </button>
         )}
       </div>
     );
@@ -200,14 +340,21 @@ export function CourseView() {
             {body}
           </Link>
         ) : (
-          <button
-            type="button"
-            onClick={() => handleOpenSuggestion(meal)}
-            disabled={isReading}
-            className="block w-full text-left active:opacity-70"
+          <div
+            role="checkbox"
+            aria-checked={picked.has(meal.menu.video.video_id)}
+            tabIndex={0}
+            onClick={() => togglePick(meal.menu.video.video_id)}
+            onKeyDown={(event) => {
+              if (event.key === " " || event.key === "Enter") {
+                event.preventDefault();
+                togglePick(meal.menu.video.video_id);
+              }
+            }}
+            className="block w-full cursor-pointer text-left"
           >
             {body}
-          </button>
+          </div>
         )}
       </li>
     );
@@ -282,10 +429,39 @@ export function CourseView() {
                 >
                   {limitNotice
                     ? IMPORT_EXHAUSTED_MESSAGE
-                    : "먹고 싶은 걸 골라 담으면 이 코스에 이어져요."}
+                    : "먹고 싶은 메뉴를 고르면 이 코스로 이어 먹을 수 있어요."}
                 </p>
                 <ul className="mt-2 flex flex-col">{suggestions.map(renderMeal)}</ul>
               </section>
+            )}
+            {shoppingList.length > 0 && (
+              <section className="mt-9">
+                <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">
+                  이 코스에 필요한 재료
+                </h2>
+                <p className="mt-2 text-[15px] leading-relaxed text-foreground">
+                  {shoppingList.join(", ")}
+                </p>
+              </section>
+            )}
+            {suggestions.length > 0 && (
+              <div className="sticky bottom-0 -mx-5 -mb-12 mt-auto bg-background px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+                {saveCourseError && (
+                  <p className="mb-2 text-center text-[13px] text-danger">{saveCourseError}</p>
+                )}
+                <button
+                  type="button"
+                  disabled={picked.size === 0 || isPickSaved || isSavingCourse}
+                  onClick={() => void handleSaveCourse()}
+                  className="h-14 w-full rounded-2xl bg-point text-[17px] font-semibold text-white transition-[transform,opacity] active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+                >
+                  {isPickSaved
+                    ? "이 코스로 정했어요"
+                    : picked.size === 0
+                      ? "먹고 싶은 메뉴를 골라 주세요"
+                      : "이 코스로 할게요"}
+                </button>
+              </div>
             )}
           </>
         )}
