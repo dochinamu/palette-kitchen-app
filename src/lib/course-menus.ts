@@ -262,15 +262,20 @@ export async function suggestCourseMenus(params: {
       },
     };
 
-    const modelsToTry = Array.from(
+    // 두 모델이 다 503(과부하)이면 2초 쉬고 한 바퀴 더 돈다(12/8, 로컬에서 두 모델 모두 과부하를 봄).
+    const uniqueModels = Array.from(
       new Set([GEMINI_FLASH_MODEL, GEMINI_FALLBACK_MODEL].filter(Boolean)),
     );
+    const modelsToTry = [...uniqueModels, ...uniqueModels];
 
     let response;
     let lastError: unknown;
 
     for (let index = 0; index < modelsToTry.length; index += 1) {
       const model = modelsToTry[index];
+      if (index === uniqueModels.length) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
 
       try {
         response = await ai.models.generateContent({

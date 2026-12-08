@@ -52,6 +52,8 @@ const ENTRY_CHOICES: { mode: Exclude<EntryMode, "pick">; label: string }[] = [
 
 type ExampleCourse = {
   ingredient: string;
+  /** "OO로 시작하기"는 검색하지 않고 이 영상을 바로 읽는다. 이미 읽은 영상이라 공용 캐시를 타서 Gemini를 부르지 않는다. */
+  firstVideoId: string;
   meals: { name: string; thumbnailUrl: string; shared: string[] | null }[];
 };
 // 보기만 하는 예시라 담기 횟수를 쓰지 않는다.
@@ -59,6 +61,7 @@ const EXAMPLE_COURSES = {
   // 12/3 앱에 "양배추"를 넣어 실제로 나온 코스(참치마요덮밥은 양배추를 안 써서 뺐다).
   cabbage: {
     ingredient: "양배추",
+    firstVideoId: "x3sDN1EAjnc",
     meals: [
       { name: "성시경 양배추볶음", thumbnailUrl: ytThumb("x3sDN1EAjnc"), shared: null },
       { name: "양배추계란덮밥", thumbnailUrl: ytThumb("iKGeESYycHU"), shared: ["양배추", "간장"] },
@@ -68,6 +71,7 @@ const EXAMPLE_COURSES = {
   // 12/3 앱에 "두부"를 넣어 실제로 나온 코스(recipes 2a35f162, 양파볶음은 두부를 안 써서 뺐다). 12/8 광고 링크(?start=tofu)로 온 사람에게 바로 보여 준다.
   tofu: {
     ingredient: "두부",
+    firstVideoId: "2KoUycJinko",
     meals: [
       { name: "두부찌개", thumbnailUrl: ytThumb("2KoUycJinko"), shared: null },
       { name: "두부구이", thumbnailUrl: ytThumb("c-vKZQytnrU"), shared: ["두부", "대파"] },
@@ -501,9 +505,10 @@ export function TonightFunnel({
               ingredient: exampleCourse.ingredient,
               entry: exampleEntry,
             });
-            setMode("ingredient");
-            setInputText(exampleCourse.ingredient);
-            void startFromText(exampleCourse.ingredient, "example");
+            void startFromText(
+              `https://www.youtube.com/watch?v=${exampleCourse.firstVideoId}`,
+              "example",
+            );
           }}
           className="h-14 w-full rounded-2xl bg-point text-[17px] font-semibold text-white transition-[transform,opacity] active:scale-[0.98] disabled:opacity-80 disabled:active:scale-100"
         >
