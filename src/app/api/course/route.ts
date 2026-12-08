@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { suggestCourseMenus } from "@/lib/course-menus";
+import { getSharedCourseMenus } from "@/lib/read-cache";
 import { getKstTodayStartIso, isUnlimitedUser } from "@/lib/imports";
 import { searchYouTubeRecipeVideos } from "@/lib/youtube-search";
 import type { CourseMenuSuggestion, RecipeIngredient } from "@/types/recipe";
@@ -134,6 +135,34 @@ export async function POST(request: Request) {
     }
   }
 
+  const sourceRecipeId =
+    typeof rawBody.recipeId === "string" ? rawBody.recipeId.trim() : "";
+  let sourceVideoId: string | null = null;
+  if (sourceRecipeId) {
+    const { data: sourceRecipe } = await supabase
+      .from("recipes")
+      .select("video_id")
+      .eq("id", sourceRecipeId)
+      .maybeSingle();
+    if (sourceRecipe && typeof sourceRecipe.video_id === "string") {
+      sourceVideoId = sourceRecipe.video_id;
+    }
+  }
+
+  // 같은 영상의 첫 끼에 찾아 둔 다음 끼니가 있으면 Gemini 없이 그대로 쓴다.
+  if (sourceVideoId) {
+    const shared = await getSharedCourseMenus(sourceVideoId, recipeName);
+    const reusable = (shared ?? []).filter(
+      (menu) => menu.video?.video_id !== sourceVideoId,
+    );
+    if (reusable.length > 0) {
+      return NextResponse.json({
+        menus: reusable.slice(0, MAX_COURSE_MENUS),
+        cached: true,
+      });
+    }
+  }
+
   const menuResult = await suggestCourseMenus({
     name: recipeName,
     ingredients,
@@ -154,17 +183,8 @@ export async function POST(request: Request) {
   // 첫 끼 영상과, 앞 메뉴에 이미 붙인 영상은 다시 쓰지 않는다.
   // (닭가슴살 덮밥 다음 끼니 "닭가슴살 볶음밥"이 첫 끼와 같은 영상으로 잡혀 코스 화면에서 사라진 적이 있다.)
   const usedVideoIds = new Set<string>();
-  const sourceRecipeId =
-    typeof rawBody.recipeId === "string" ? rawBody.recipeId.trim() : "";
-  if (sourceRecipeId) {
-    const { data: sourceRecipe } = await supabase
-      .from("recipes")
-      .select("video_id")
-      .eq("id", sourceRecipeId)
-      .maybeSingle();
-    if (sourceRecipe && typeof sourceRecipe.video_id === "string") {
-      usedVideoIds.add(sourceRecipe.video_id);
-    }
+  if (sourceVideoId) {
+    usedVideoIds.add(sourceVideoId);
   }
 
   for (const candidate of menuResult.menus) {

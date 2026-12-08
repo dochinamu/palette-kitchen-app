@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { CourseVideo, ExtractedRecipe } from "@/types/recipe";
+import type { CourseMenuSuggestion, CourseVideo, ExtractedRecipe } from "@/types/recipe";
 
 /**
  * 유튜브 영상 읽은 결과를 모두가 같이 쓰는 캐시(youtube_read_cache, 010 마이그레이션).
@@ -145,5 +145,59 @@ export async function saveMenuVideos(menuKey: string, videos: CourseVideo[]): Pr
     }
   } catch (error) {
     console.error("[menu-cache] Failed to save cache:", error);
+  }
+}
+
+// 12/3 새벽 주재료 지시(6ec5766) 무렵부터 찾은 다음 끼니만 다시 쓴다.
+const SHARED_COURSE_SINCE = "2026-12-03T00:00:00+09:00";
+
+/**
+ * 같은 영상으로 담긴 첫 끼에 이미 찾아 둔 다음 끼니가 있으면 그걸 다시 쓴다(12/8).
+ * 광고로 온 사람은 모두 같은 영상으로 시작하니 Gemini를 부르지 않는다. 없으면 null.
+ * 첫 끼 이름에 들어 있는 재료를 이어 쓰는 메뉴만 남긴다(양파볶음처럼 곁재료로 새는 것 빼기).
+ */
+export async function getSharedCourseMenus(
+  videoId: string,
+  recipeName: string,
+): Promise<CourseMenuSuggestion[] | null> {
+  const supabase = getAdminClient();
+  if (!supabase || !videoId) {
+    return null;
+  }
+  try {
+    const { data, error } = await supabase
+      .from("recipes")
+      .select("course_suggestions")
+      .eq("video_id", videoId)
+      .is("course_from", null)
+      .not("course_suggestions", "is", null)
+      .gte("course_generated_at", SHARED_COURSE_SINCE)
+      // 가장 먼저 찾은 코스를 쓴다. 그래야 같은 영상이면 누구에게나 같은 코스가 나오고,
+      // 예시 코스 화면(두부: recipes 2a35f162)과 담은 뒤 보이는 다음 끼니가 같다.
+      .order("course_generated_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      console.error("[course-cache] Failed to read:", error.message);
+      return null;
+    }
+    const list = Array.isArray(data?.course_suggestions)
+      ? (data.course_suggestions as CourseMenuSuggestion[]).filter(
+          (menu) => menu && typeof menu.name === "string" && menu.video?.video_id,
+        )
+      : [];
+    if (list.length === 0) {
+      return null;
+    }
+    const name = recipeName.replace(/\s+/g, "");
+    const main = list.filter((menu) =>
+      (menu.reused_ingredients ?? []).some(
+        (ingredient) => ingredient && name.includes(ingredient.replace(/\s+/g, "")),
+      ),
+    );
+    return main.length > 0 ? main : list;
+  } catch (error) {
+    console.error("[course-cache] Failed to read:", error);
+    return null;
   }
 }
