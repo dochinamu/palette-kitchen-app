@@ -65,13 +65,12 @@ const EXAMPLE_COURSES = {
       { name: "양배추라면", thumbnailUrl: ytThumb("hEw26-JEhcg"), shared: ["양배추", "청양고추"] },
     ],
   },
-  // 12/3 앱에 "두부"를 넣어 실제로 나온 코스(recipes 2a35f162). 12/8 광고 링크(?start=tofu)로 온 사람에게 바로 보여 준다.
+  // 12/3 앱에 "두부"를 넣어 실제로 나온 코스(recipes 2a35f162, 양파볶음은 두부를 안 써서 뺐다). 12/8 광고 링크(?start=tofu)로 온 사람에게 바로 보여 준다.
   tofu: {
     ingredient: "두부",
     meals: [
       { name: "두부찌개", thumbnailUrl: ytThumb("2KoUycJinko"), shared: null },
       { name: "두부구이", thumbnailUrl: ytThumb("c-vKZQytnrU"), shared: ["두부", "대파"] },
-      { name: "양파볶음", thumbnailUrl: ytThumb("xuO5Gvb83jk"), shared: ["양파", "대파"] },
       { name: "간장두부조림", thumbnailUrl: ytThumb("1XOxpz9nl0k"), shared: ["두부", "대파"] },
     ],
   },
