@@ -9,7 +9,7 @@ import { BowlIcon } from "@/components/BowlIcon";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import { findCourseTreeForRecipe, flattenCourseTree } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
-import { navigateBackOrFallback } from "@/lib/navigation-history";
+import { navigateBackOrFallback, navigateToOrBack } from "@/lib/navigation-history";
 import { deleteRecipePhotoByUrl } from "@/lib/photo";
 import {
   deleteUserRecipe,
@@ -266,6 +266,13 @@ export function RecipeDetailView() {
 
   // "이 재료로 다음 끼니 찾기"를 여기서 눌렀으면, 찾기가 끝나는 대로 코스 화면으로 가서 찾은 메뉴를 보여 준다.
   const goToCourseAfterMenusRef = useRef<string | null>(null);
+  // 다른 화면으로 넘어가면 기다리던 코스 이동을 잊는다. 돌아왔을 때 갑자기 코스로 넘어가지 않게.
+  useEffect(() => {
+    const ref = goToCourseAfterMenusRef;
+    return () => {
+      ref.current = null;
+    };
+  }, []);
   const activeCourseMenuStatus = activeCourseMenuJob?.status ?? null;
   const foundMenuCount = activeCourseMenuJob?.menus?.length ?? 0;
   useEffect(() => {
@@ -606,9 +613,14 @@ export function RecipeDetailView() {
         {coursePreview ? (
           <Link
             href={`/course/${recipe.id}`}
-            onClick={() =>
-              track("course_open", { from: "detail_preview", course_id: recipe.id })
-            }
+            onClick={(event) => {
+              track("course_open", { from: "detail_preview", course_id: recipe.id });
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+              }
+              event.preventDefault();
+              navigateToOrBack(router, `/course/${recipe.id}`);
+            }}
             className="mt-5 block rounded-2xl border border-line px-4 pt-3.5 pb-4 active:bg-surface"
           >
             <span className="flex items-center justify-between gap-3">
@@ -643,9 +655,14 @@ export function RecipeDetailView() {
           courseLink && (
           <Link
             href={`/course/${courseLink.rootId}`}
-            onClick={() =>
-              track("course_open", { from: "detail", course_id: courseLink.rootId })
-            }
+            onClick={(event) => {
+              track("course_open", { from: "detail", course_id: courseLink.rootId });
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+              }
+              event.preventDefault();
+              navigateToOrBack(router, `/course/${courseLink.rootId}`);
+            }}
             className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm text-foreground active:bg-surface"
           >
             <span className="min-w-0 truncate">

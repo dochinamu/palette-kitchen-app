@@ -21,7 +21,7 @@ import {
   getPlaylistItemName,
   type CoursePlaylistItem,
 } from "@/lib/course-playlist";
-import { navigateBackOrFallback } from "@/lib/navigation-history";
+import { navigateBackOrFallback, navigateToOrBack } from "@/lib/navigation-history";
 import { fetchUserRecipes, updateRecipeCourseSaved } from "@/lib/recipes";
 import { track } from "@/lib/track";
 import type { CourseSavedMenu, Recipe } from "@/types/recipe";
@@ -205,6 +205,12 @@ export function CourseView() {
     );
   }
 
+  // 다른 화면으로 넘어가면(화면이 숨겨지면) 기다리던 끼니를 잊는다. 나중에 코스로 돌아왔을 때
+  // 그사이 다 읽힌 레시피로 갑자기 넘어가지 않게.
+  useEffect(() => {
+    return () => setOpeningKey(null);
+  }, []);
+
   // 찾아 둔 다음 끼니를 눌렀으면, 다 읽어서 담기는 대로 그 레시피를 연다.
   const openingJob = openingKey ? courseCardJobs[openingKey] : undefined;
   useEffect(() => {
@@ -336,7 +342,17 @@ export function CourseView() {
     return (
       <li key={meal.key} className="border-b border-line last:border-b-0">
         {meal.kind === "saved" ? (
-          <Link href={`/recipe/${meal.recipe.id}`} className="block active:opacity-70">
+          <Link
+            href={`/recipe/${meal.recipe.id}`}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+              }
+              event.preventDefault();
+              navigateToOrBack(router, `/recipe/${meal.recipe.id}`);
+            }}
+            className="block active:opacity-70"
+          >
             {body}
           </Link>
         ) : (

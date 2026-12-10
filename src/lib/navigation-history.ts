@@ -77,3 +77,20 @@ export function navigateBackOrFallback(
   markReplace(fallbackUrl);
   router.replace(fallbackUrl);
 }
+
+/**
+ * 바로 전 화면이 가려는 화면이면 기록을 쌓지 않고 뒤로 돌아가고, 아니면 새로 연다.
+ * 코스와 그 안의 끼니를 오갈 때 뒤로 가기에 같은 화면이 줄줄이 쌓이지 않게 한다.
+ */
+export function navigateToOrBack(
+  router: { back: () => void; push: (href: string) => void },
+  href: string,
+) {
+  const previous = stack[stack.length - 2];
+  if (stack.length > 1 && previous === href) {
+    pendingPopPathname = previous;
+    router.back();
+    return;
+  }
+  router.push(href);
+}
