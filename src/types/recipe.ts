@@ -28,7 +28,23 @@ export interface CourseVideo {
   url: string;
 }
 
+/** 다음 끼니를 첫 끼에서 얼마나 바꾸는지. same: 거의 그대로, slight: 살짝 다르게, new: 완전 새롭게. */
+export type CourseMenuLevel = "same" | "slight" | "new";
+
+export const COURSE_MENU_LEVELS: CourseMenuLevel[] = ["same", "slight", "new"];
+
+export const COURSE_MENU_LEVEL_LABEL: Record<CourseMenuLevel, string> = {
+  same: "거의 그대로",
+  slight: "살짝 다르게",
+  new: "완전 새롭게",
+};
+
+export function isCourseMenuLevel(value: unknown): value is CourseMenuLevel {
+  return value === "same" || value === "slight" || value === "new";
+}
+
 export interface CourseMenuSuggestion {
+  level?: CourseMenuLevel;
   name: string;
   reused_ingredients: string[];
   extra_ingredients: string[];

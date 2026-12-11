@@ -4,7 +4,11 @@ import { suggestCourseMenus } from "@/lib/course-menus";
 import { getSharedCourseMenus } from "@/lib/read-cache";
 import { getKstTodayStartIso, isUnlimitedUser } from "@/lib/imports";
 import { searchYouTubeRecipeVideos } from "@/lib/youtube-search";
-import type { CourseMenuSuggestion, RecipeIngredient } from "@/types/recipe";
+import {
+  COURSE_MENU_LEVELS,
+  type CourseMenuSuggestion,
+  type RecipeIngredient,
+} from "@/types/recipe";
 
 export const maxDuration = 60;
 
@@ -155,7 +159,8 @@ export async function POST(request: Request) {
     const reusable = (shared ?? []).filter(
       (menu) => menu.video?.video_id !== sourceVideoId,
     );
-    if (reusable.length > 0) {
+    // 세 칸(level)으로 나누기 전(12/12 이전)에 찾은 코스는 다시 쓰지 않고 새로 찾는다.
+    if (reusable.length > 0 && reusable.every((menu) => menu.level)) {
       return NextResponse.json({
         menus: reusable.slice(0, MAX_COURSE_MENUS),
         cached: true,
@@ -187,54 +192,47 @@ export async function POST(request: Request) {
     usedVideoIds.add(sourceVideoId);
   }
 
-  for (const candidate of menuResult.menus) {
-    if (withVideo.length >= MAX_COURSE_MENUS) {
-      break;
+  // 칸(거의 그대로 / 살짝 다르게 / 완전 새롭게)마다 영상이 있는 메뉴 하나를 고른다.
+  // 첫 후보에 영상이 없을 때만 같은 칸의 다음 후보를 찾는다(검색 횟수를 아끼려고).
+  for (const level of COURSE_MENU_LEVELS) {
+    const candidates = menuResult.menus.filter((menu) => menu.level === level);
+    let found = false;
+
+    for (const candidate of candidates) {
+      if (quotaExceeded) {
+        break;
+      }
+
+      let searchResult;
+      try {
+        searchResult = await searchYouTubeRecipeVideos(candidate.name, 5);
+      } catch (error) {
+        console.error("[/api/course] YouTube search setup error:", error);
+        const message =
+          error instanceof Error && error.message.includes("YOUTUBE_API_KEY")
+            ? "서버에 YouTube API 키가 설정되어 있지 않아요."
+            : "유튜브 영상을 찾는 중 문제가 생겼어요.";
+        return NextResponse.json({ error: message }, { status: 500 });
+      }
+
+      if (searchResult.quotaExceeded) {
+        quotaExceeded = true;
+        break;
+      }
+
+      const video = searchResult.ok
+        ? (searchResult.videos.find((item) => !usedVideoIds.has(item.video_id)) ?? null)
+        : null;
+      if (video) {
+        usedVideoIds.add(video.video_id);
+        withVideo.push({ ...candidate, video });
+        found = true;
+        break;
+      }
     }
 
-    if (quotaExceeded) {
-      withoutVideo.push({
-        ...candidate,
-        video: null,
-      });
-      continue;
-    }
-
-    let searchResult;
-    try {
-      searchResult = await searchYouTubeRecipeVideos(candidate.name, 5);
-    } catch (error) {
-      console.error("[/api/course] YouTube search setup error:", error);
-      const message =
-        error instanceof Error && error.message.includes("YOUTUBE_API_KEY")
-          ? "서버에 YouTube API 키가 설정되어 있지 않아요."
-          : "유튜브 영상을 찾는 중 문제가 생겼어요.";
-      return NextResponse.json({ error: message }, { status: 500 });
-    }
-
-    if (searchResult.quotaExceeded) {
-      quotaExceeded = true;
-      withoutVideo.push({
-        ...candidate,
-        video: null,
-      });
-      continue;
-    }
-
-    const video = searchResult.ok
-      ? (searchResult.videos.find((item) => !usedVideoIds.has(item.video_id)) ?? null)
-      : null;
-    if (video) {
-      usedVideoIds.add(video.video_id);
-      withVideo.push({
-        ...candidate,
-        video,
-      });
-    } else {
-      withoutVideo.push({
-        ...candidate,
-        video: null,
-      });
+    if (!found && candidates[0]) {
+      withoutVideo.push({ ...candidates[0], video: null });
     }
   }
 

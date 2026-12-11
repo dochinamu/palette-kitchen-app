@@ -10,6 +10,7 @@ import type {
   RecipeIngredient,
   RecipeSource,
 } from "@/types/recipe";
+import { isCourseMenuLevel } from "@/types/recipe";
 
 function parseIngredients(value: unknown): RecipeIngredient[] {
   if (!Array.isArray(value)) {
@@ -134,6 +135,7 @@ function parseCourseSuggestions(value: unknown): CourseMenuSuggestion[] | null {
       }
 
       return {
+        ...(isCourseMenuLevel(raw.level) ? { level: raw.level } : {}),
         name,
         reused_ingredients: parseStringList(raw.reused_ingredients),
         extra_ingredients: parseStringList(raw.extra_ingredients),
