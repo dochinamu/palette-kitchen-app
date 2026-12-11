@@ -24,7 +24,12 @@ import {
 import { navigateBackOrFallback, navigateToOrBack } from "@/lib/navigation-history";
 import { fetchUserRecipes, updateRecipeCourseSaved } from "@/lib/recipes";
 import { track } from "@/lib/track";
-import type { CourseSavedMenu, Recipe } from "@/types/recipe";
+import {
+  COURSE_MENU_LEVEL_LABEL,
+  COURSE_MENU_LEVELS,
+  type CourseSavedMenu,
+  type Recipe,
+} from "@/types/recipe";
 
 // 장 볼 재료 목록에서 뺄 기본 양념. 이름에 들어 있으면 뺀다(진간장, 꽃소금 등). 물과 밥은 이름이 같을 때만.
 const BASIC_CONTAINS = ["소금", "설탕", "간장", "식용유", "참기름", "후추", "고춧가루", "다진마늘"];
@@ -92,7 +97,18 @@ export function CourseView() {
   const rootName = meals[0] ? getPlaylistItemName(meals[0]) : "";
   // 코스(번호와 끼니 수)에는 담은 끼니만. 찾아 둔 다음 끼니는 아래 "다음엔 뭐 먹을까요?"에 따로.
   const savedMeals = meals.filter((meal) => meal.kind === "saved");
-  const suggestions = meals.filter((meal) => meal.kind === "suggestion");
+  // 다음 끼니는 바꾸는 정도(거의 그대로, 살짝 다르게, 완전 새롭게) 순서로. 칸이 없는 예전 코스는 뒤에 그대로.
+  const suggestions = meals
+    .filter((meal) => meal.kind === "suggestion")
+    .map((meal, index) => ({ meal, index }))
+    .sort((a, b) => {
+      const rank = (item: CoursePlaylistItem) =>
+        item.kind === "suggestion" && item.menu.level
+          ? COURSE_MENU_LEVELS.indexOf(item.menu.level)
+          : COURSE_MENU_LEVELS.length;
+      return rank(a.meal) - rank(b.meal) || a.index - b.index;
+    })
+    .map(({ meal }) => meal);
 
   const rootRecipe = meals[0]?.kind === "saved" ? meals[0].recipe : null;
   const savedMenuIds = useMemo(
@@ -111,6 +127,18 @@ export function CourseView() {
 
   function togglePick(videoId: string) {
     setSaveCourseError("");
+    if (!picked.has(videoId)) {
+      const meal = suggestions.find(
+        (item) => item.kind === "suggestion" && item.menu.video.video_id === videoId,
+      );
+      if (meal?.kind === "suggestion") {
+        track("next_meal_check", {
+          course_id: courseId,
+          menu: meal.menu.name,
+          level: meal.menu.level ?? "none",
+        });
+      }
+    }
     setPickedOverride((prev) => {
       const next = new Set(prev ?? savedMenuIds);
       if (next.has(videoId)) {
@@ -178,6 +206,13 @@ export function CourseView() {
         picked: menus.length,
         skipped: suggestions.length - menus.length,
         menus: menus.map((menu) => menu.name).join(", "),
+        levels: suggestions
+          .flatMap((meal) =>
+            meal.kind === "suggestion" && picked.has(meal.menu.video.video_id)
+              ? [meal.menu.level ?? "none"]
+              : [],
+          )
+          .join(", "),
       });
       setRecipes((prev) =>
         prev.map((item) =>
@@ -236,7 +271,11 @@ export function CourseView() {
       setLimitNotice(true);
       return;
     }
-    track("next_meal_pick", { menu: item.menu.name, parent_id: item.parent.id });
+    track("next_meal_pick", {
+      menu: item.menu.name,
+      parent_id: item.parent.id,
+      level: item.menu.level ?? "none",
+    });
     if (job?.status === "saved" && job.savedRecipeId) {
       router.push(`/recipe/${job.savedRecipeId}`);
       return;
@@ -308,6 +347,11 @@ export function CourseView() {
           )}
         </div>
         <div className="min-w-0 flex-1">
+          {meal.kind === "suggestion" && meal.menu.level && (
+            <p className="mb-0.5 text-[12px] font-medium text-point-ink">
+              {COURSE_MENU_LEVEL_LABEL[meal.menu.level]}
+            </p>
+          )}
           <p className="line-clamp-2 text-[16px] leading-snug font-medium text-foreground">
             {name}
           </p>
@@ -445,7 +489,7 @@ export function CourseView() {
                 >
                   {limitNotice
                     ? IMPORT_EXHAUSTED_MESSAGE
-                    : "먹고 싶은 메뉴를 고르면 이 코스로 이어 먹을 수 있어요."}
+                    : "얼마나 바꿔 먹고 싶은지에 맞춰 골라 보세요."}
                 </p>
                 <ul className="mt-2 flex flex-col">{suggestions.map(renderMeal)}</ul>
               </section>

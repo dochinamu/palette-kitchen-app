@@ -8,20 +8,31 @@ import {
   GEMINI_REQUEST_TIMEOUT_MS,
   isTransientOverloadError,
 } from "@/lib/youtube-read";
-import type { RecipeIngredient } from "@/types/recipe";
+import {
+  COURSE_MENU_LEVELS,
+  isCourseMenuLevel,
+  type CourseMenuLevel,
+  type RecipeIngredient,
+} from "@/types/recipe";
 
 export interface CourseMenuCandidate {
+  level: CourseMenuLevel;
   name: string;
   reused_ingredients: string[];
   extra_ingredients: string[];
 }
 
-export const COURSE_MENUS_PROMPT = `아래는 혼자 사는 사람이 해 먹으려는 첫 끼 레시피와 재료예요. 이 재료로 첫 끼를 만들고 남는 재료로 이어서 해 먹을 다음 끼니 메뉴를 4개 골라 주세요.
-조건 1. 첫 끼와 조리법이나 맛의 결이 달라야 해요. 첫 끼가 국물 요리면 또 국물 요리를 고르지 마세요.
+// 12/12: 다음 끼니를 바꾸는 정도별로 세 칸(거의 그대로 / 살짝 다르게 / 완전 새롭게)에 나눠 고른다.
+// 사람마다 원하는 변화의 폭이 다르다고 보고, 어느 칸을 많이 고르는지 본다.
+export const COURSE_MENUS_PROMPT = `아래는 혼자 사는 사람이 해 먹으려는 첫 끼 레시피와 재료예요. 이 사람은 퇴근하고 요리하고 치울 힘이 별로 없고, 같은 재료로 다른 메뉴를 떠올리기 어려워해요. 첫 끼를 만들고 남는 것으로 이어서 해 먹을 다음 끼니 메뉴를, 첫 끼에서 바꾸는 정도에 따라 세 칸으로 나눠 칸마다 2개씩, 모두 6개 골라 주세요. level에 칸을 적어 주세요.
+- same(거의 그대로): 첫 끼로 만든 음식이 남았을 때, 거기에 김치, 계란, 치즈, 라면 사리, 밥 같은 재료 하나만 더해서 데우거나 볶아 먹는 메뉴예요(예: 김치찌개 다음에 김치찌개 볶음밥). 새로 장 볼 재료가 없어야 해요.
+- slight(살짝 다르게): 첫 끼의 주재료를 그대로 쓰되 조리법만 바꾼 메뉴예요. 팬이나 냄비 하나로 15분 안에 만들 수 있어야 해요.
+- new(완전 새롭게): 첫 끼의 주재료로 맛의 방향이 확 다른 메뉴예요(예: 한식이었다면 양식이나 중식). 30분 안에 만들 수 있어야 해요.
+조건 1. slight와 new는 첫 끼와 조리법이나 맛의 결이 달라야 해요. 첫 끼가 국물 요리면 또 국물 요리를 고르지 마세요.
 조건 2. 첫 끼의 주재료를 꼭 다시 써야 해요. 주재료는 메뉴 이름에 들어 있거나 그 요리의 중심이 되는, 따로 사야 하는 재료예요(닭가슴살 덮밥이면 닭가슴살, 두부찌개면 두부). 대파, 양파, 마늘, 계란처럼 곁들인 재료만 겹치는 메뉴는 고르지 마세요. 주재료를 포함해 첫 끼 재료 중 2개 이상을 다시 써야 하고, 기본 양념은 세지 않아요. reused_ingredients에는 주재료를 맨 앞에 적어 주세요.
-조건 3. 새로 사야 하는 재료는 2개 이하예요. 소금, 설탕, 간장, 식용유, 참기름, 후추, 고춧가루, 다진 마늘, 밥은 새 재료로 세지 않아요.
+조건 3. 새로 사야 하는 재료는 same은 0개, slight와 new는 2개 이하예요. 소금, 설탕, 간장, 식용유, 참기름, 후추, 고춧가루, 다진 마늘, 밥, 김치, 계란은 새 재료로 세지 않아요.
 조건 4. 한국 유튜브에서 레시피 영상을 쉽게 찾을 수 있는 흔한 가정식 메뉴여야 해요. 메뉴 이름은 검색어로 쓸 수 있게 짧고 흔한 이름으로 적어 주세요.
-조건 5. 4개는 서로 다른 메뉴여야 해요.
+조건 5. 6개는 서로 다른 메뉴여야 해요.
 나오지 않은 재료를 첫 끼 재료처럼 적지 마세요.`;
 
 const COURSE_MENUS_SCHEMA: Schema = {
@@ -32,6 +43,10 @@ const COURSE_MENUS_SCHEMA: Schema = {
       items: {
         type: Type.OBJECT,
         properties: {
+          level: {
+            type: Type.STRING,
+            enum: ["same", "slight", "new"],
+          },
           name: {
             type: Type.STRING,
           },
@@ -48,7 +63,7 @@ const COURSE_MENUS_SCHEMA: Schema = {
             },
           },
         },
-        required: ["name", "reused_ingredients", "extra_ingredients"],
+        required: ["level", "name", "reused_ingredients", "extra_ingredients"],
       },
     },
   },
@@ -56,6 +71,7 @@ const COURSE_MENUS_SCHEMA: Schema = {
 };
 
 interface RawCourseMenuCandidate {
+  level?: unknown;
   name?: unknown;
   reused_ingredients?: unknown;
   extra_ingredients?: unknown;
@@ -88,13 +104,18 @@ function normalizeIngredientNameList(raw: unknown): string[] {
   return result;
 }
 
+const MAX_MENUS_PER_LEVEL = 2;
+
+/** 칸마다 2개까지, same, slight, new 순서로 정리한다. 칸이 없거나 이름이 겹치면 뺀다. */
 function normalizeCourseMenus(raw: unknown): CourseMenuCandidate[] {
   if (!Array.isArray(raw)) {
     return [];
   }
 
   const seenNames = new Set<string>();
-  const menus: CourseMenuCandidate[] = [];
+  const byLevel = new Map<CourseMenuLevel, CourseMenuCandidate[]>(
+    COURSE_MENU_LEVELS.map((level) => [level, []]),
+  );
 
   for (const item of raw) {
     if (!item || typeof item !== "object") {
@@ -102,6 +123,9 @@ function normalizeCourseMenus(raw: unknown): CourseMenuCandidate[] {
     }
 
     const candidate = item as RawCourseMenuCandidate;
+    if (!isCourseMenuLevel(candidate.level)) {
+      continue;
+    }
     const name = typeof candidate.name === "string" ? candidate.name.trim() : "";
     if (!name) {
       continue;
@@ -111,9 +135,15 @@ function normalizeCourseMenus(raw: unknown): CourseMenuCandidate[] {
     if (seenNames.has(normalizedKey)) {
       continue;
     }
+
+    const list = byLevel.get(candidate.level)!;
+    if (list.length >= MAX_MENUS_PER_LEVEL) {
+      continue;
+    }
     seenNames.add(normalizedKey);
 
-    menus.push({
+    list.push({
+      level: candidate.level,
       name,
       reused_ingredients: normalizeIngredientNameList(
         candidate.reused_ingredients,
@@ -122,13 +152,9 @@ function normalizeCourseMenus(raw: unknown): CourseMenuCandidate[] {
         candidate.extra_ingredients,
       ),
     });
-
-    if (menus.length >= 4) {
-      break;
-    }
   }
 
-  return menus;
+  return COURSE_MENU_LEVELS.flatMap((level) => byLevel.get(level) ?? []);
 }
 
 function formatIngredientsForPrompt(ingredients: RecipeIngredient[]): string {

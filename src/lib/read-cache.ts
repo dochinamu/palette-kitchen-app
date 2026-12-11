@@ -1,5 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { CourseMenuSuggestion, CourseVideo, ExtractedRecipe } from "@/types/recipe";
+import {
+  isCourseMenuLevel,
+  type CourseMenuSuggestion,
+  type CourseVideo,
+  type ExtractedRecipe,
+} from "@/types/recipe";
 
 /**
  * 유튜브 영상 읽은 결과를 모두가 같이 쓰는 캐시(youtube_read_cache, 010 마이그레이션).
@@ -154,7 +159,7 @@ const SHARED_COURSE_SINCE = "2026-12-03T00:00:00+09:00";
 /**
  * 같은 영상으로 담긴 첫 끼에 이미 찾아 둔 다음 끼니가 있으면 그걸 다시 쓴다(12/8).
  * 광고로 온 사람은 모두 같은 영상으로 시작하니 Gemini를 부르지 않는다. 없으면 null.
- * 첫 끼 이름에 들어 있는 재료를 이어 쓰는 메뉴만 남긴다(양파볶음처럼 곁재료로 새는 것 빼기).
+ * 12/12부터는 세 칸(거의 그대로, 살짝 다르게, 완전 새롭게)이 붙은 코스만 다시 쓴다.
  */
 export async function getSharedCourseMenus(
   videoId: string,
@@ -175,27 +180,29 @@ export async function getSharedCourseMenus(
       // 가장 먼저 찾은 코스를 쓴다. 그래야 같은 영상이면 누구에게나 같은 코스가 나오고,
       // 예시 코스 화면(두부: recipes 2a35f162)과 담은 뒤 보이는 다음 끼니가 같다.
       .order("course_generated_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .limit(20);
     if (error) {
       console.error("[course-cache] Failed to read:", error.message);
       return null;
     }
-    const list = Array.isArray(data?.course_suggestions)
-      ? (data.course_suggestions as CourseMenuSuggestion[]).filter(
-          (menu) => menu && typeof menu.name === "string" && menu.video?.video_id,
-        )
-      : [];
+    // 12/12부터 다음 끼니를 세 칸(level)으로 나눠 찾는다. 칸이 붙은 코스 가운데 가장 먼저 찾은 것을 쓴다.
+    const toList = (value: unknown) =>
+      Array.isArray(value)
+        ? (value as CourseMenuSuggestion[]).filter(
+            (menu) => menu && typeof menu.name === "string" && menu.video?.video_id,
+          )
+        : [];
+    const list =
+      (data ?? [])
+        .map((row) => toList(row.course_suggestions))
+        .find((menus) => menus.length > 0 && menus.every((menu) => isCourseMenuLevel(menu.level))) ??
+      [];
     if (list.length === 0) {
       return null;
     }
-    const name = recipeName.replace(/\s+/g, "");
-    const main = list.filter((menu) =>
-      (menu.reused_ingredients ?? []).some(
-        (ingredient) => ingredient && name.includes(ingredient.replace(/\s+/g, "")),
-      ),
-    );
-    return main.length > 0 ? main : list;
+    // 세 칸을 그대로 보여 줘야 해서 칸을 빼는 거르기는 하지 않는다(주재료 조건은 프롬프트가 건다).
+    void recipeName;
+    return list;
   } catch (error) {
     console.error("[course-cache] Failed to read:", error);
     return null;

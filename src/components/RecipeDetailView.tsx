@@ -19,7 +19,7 @@ import {
 } from "@/lib/recipes";
 import { track } from "@/lib/track";
 import { toCanonicalYouTubeUrl } from "@/lib/youtube";
-import type { Folder, Recipe } from "@/types/recipe";
+import { COURSE_MENU_LEVEL_LABEL, type Folder, type Recipe } from "@/types/recipe";
 
 function getEmbedUrl(videoId: string, startSeconds: number | null): string {
   if (startSeconds === null) {
@@ -644,7 +644,14 @@ export function RecipeDetailView() {
                       />
                     )}
                   </span>
-                  <span className="mt-1.5 block truncate text-[13px] text-foreground">
+                  {menu.level && (
+                    <span className="mt-1.5 block truncate text-[12px] text-point-ink">
+                      {COURSE_MENU_LEVEL_LABEL[menu.level]}
+                    </span>
+                  )}
+                  <span
+                    className={`${menu.level ? "mt-0.5" : "mt-1.5"} block truncate text-[13px] text-foreground`}
+                  >
                     {menu.name}
                   </span>
                 </span>
