@@ -156,10 +156,19 @@ export async function saveMenuVideos(menuKey: string, videos: CourseVideo[]): Pr
 // 12/3 새벽 주재료 지시(6ec5766) 무렵부터 찾은 다음 끼니만 다시 쓴다.
 const SHARED_COURSE_SINCE = "2026-12-03T00:00:00+09:00";
 
+// 첫 화면 예시 코스(TonightFunnel의 EXAMPLE_COURSES)에 쓰인 첫 끼 영상: 양배추볶음, 두부찌개.
+// 이 영상으로 담으면 세 칸 이전에 찾아 둔 예전 코스를 그대로 다시 쓴다(12/12 결정).
+export const EXAMPLE_COURSE_VIDEO_IDS: readonly string[] = ["x3sDN1EAjnc", "2KoUycJinko"];
+
+export function isExampleCourseVideo(videoId: string | null | undefined): boolean {
+  return !!videoId && EXAMPLE_COURSE_VIDEO_IDS.includes(videoId);
+}
+
 /**
  * 같은 영상으로 담긴 첫 끼에 이미 찾아 둔 다음 끼니가 있으면 그걸 다시 쓴다(12/8).
  * 광고로 온 사람은 모두 같은 영상으로 시작하니 Gemini를 부르지 않는다. 없으면 null.
  * 12/12부터는 세 칸(거의 그대로, 살짝 다르게, 완전 새롭게)이 붙은 코스만 다시 쓴다.
+ * 단, 첫 화면 예시 코스의 영상(EXAMPLE_COURSE_VIDEO_IDS)은 예시 화면과 담은 뒤 화면이 같도록 예전 코스를 그대로 쓴다.
  */
 export async function getSharedCourseMenus(
   videoId: string,
@@ -192,6 +201,20 @@ export async function getSharedCourseMenus(
             (menu) => menu && typeof menu.name === "string" && menu.video?.video_id,
           )
         : [];
+    if (isExampleCourseVideo(videoId)) {
+      // 예시 코스 영상은 12/12 이전처럼 가장 먼저 찾은 코스를 쓰고, 첫 끼 이름의 재료를 잇는 메뉴만 남긴다.
+      const first = toList(data?.[0]?.course_suggestions);
+      if (first.length === 0) {
+        return null;
+      }
+      const name = recipeName.replace(/\s+/g, "");
+      const main = first.filter((menu) =>
+        (menu.reused_ingredients ?? []).some(
+          (ingredient) => ingredient && name.includes(ingredient.replace(/\s+/g, "")),
+        ),
+      );
+      return main.length > 0 ? main : first;
+    }
     const list =
       (data ?? [])
         .map((row) => toList(row.course_suggestions))
