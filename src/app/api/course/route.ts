@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { suggestCourseMenus } from "@/lib/course-menus";
-import { getSharedCourseMenus } from "@/lib/read-cache";
+import { getSharedCourseMenus, isExampleCourseVideo } from "@/lib/read-cache";
 import { getKstTodayStartIso, isUnlimitedUser } from "@/lib/imports";
 import { searchYouTubeRecipeVideos } from "@/lib/youtube-search";
 import {
@@ -160,7 +160,11 @@ export async function POST(request: Request) {
       (menu) => menu.video?.video_id !== sourceVideoId,
     );
     // 세 칸(level)으로 나누기 전(12/12 이전)에 찾은 코스는 다시 쓰지 않고 새로 찾는다.
-    if (reusable.length > 0 && reusable.every((menu) => menu.level)) {
+    // 첫 화면 예시 코스 영상은 예시와 같도록 예전 코스를 그대로 쓴다.
+    if (
+      reusable.length > 0 &&
+      (isExampleCourseVideo(sourceVideoId) || reusable.every((menu) => menu.level))
+    ) {
       return NextResponse.json({
         menus: reusable.slice(0, MAX_COURSE_MENUS),
         cached: true,
