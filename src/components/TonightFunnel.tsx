@@ -412,12 +412,12 @@ export function TonightFunnel({
   const pickNode = (
     <main className={isSheet ? "px-6 pt-2" : "px-6 pt-9"}>
       <h1 className="text-[26px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
-        오늘은 좀 색다르게
+        부지런하지 않아도
         <br />
-        먹고 싶은 날
+        나를 챙기는 한 끼
       </h1>
       <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
-        집에 있는 재료로도 오늘은 다른 걸 먹을 수 있어요
+        남은 재료로 거의 그대로, 살짝 다르게, 완전 새롭게 중에 골라 먹어요
       </p>
       <div className="mt-10 flex flex-col gap-3">
         {ENTRY_CHOICES.map((choice) => (
