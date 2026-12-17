@@ -16,7 +16,7 @@ import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
-import { fetchUserRecipes } from "@/lib/recipes";
+import { createPlaceWish, fetchUserRecipes } from "@/lib/recipes";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { openRecipe } from "@/lib/open-recipe";
 import { getSupabaseAccessToken } from "@/lib/supabase";
@@ -133,7 +133,10 @@ export function TonightFunnel({
 
   const [inputText, setInputText] = useState(initialText);
   // 처음 온 사람은 세 가지 중 하나를 먼저 고른다. 검색어를 들고 열린 창은 바로 메뉴 입력으로.
-  const [mode, setMode] = useState<EntryMode>(initialText ? "menu" : "pick");
+  // 12/18부터 첫 화면은 세 갈래를 묻지 않고, 먹고 싶은 것 하나를 담는 칸으로 바로 시작한다.
+  const [mode, setMode] = useState<EntryMode>("menu");
+  // 음식이면 레시피 영상을 찾아 읽고, 가게면 이름만 담는다(담기 횟수를 쓰지 않는다).
+  const [wishKind, setWishKind] = useState<"food" | "place">("food");
   const [exampleKey, setExampleKey] = useState<ExampleCourseKey>(DEFAULT_EXAMPLE_COURSE);
   // 예시 코스에 어떻게 왔는지. ad: 광고 링크(?start=)로 바로, pick: 첫 화면에서 "예시부터 볼래요".
   const [exampleEntry, setExampleEntry] = useState<"ad" | "pick">("pick");
@@ -143,7 +146,6 @@ export function TonightFunnel({
   const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
   const trimmedInput = inputText.trim();
-  const isLink = looksLikeLink(trimmedInput);
 
   useEffect(() => {
     if (isSheet) {
@@ -260,7 +262,31 @@ export function TonightFunnel({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (wishKind === "place" && mode === "menu") {
+      void savePlace(trimmedInput);
+      return;
+    }
     void startFromText(trimmedInput, "typed");
+  }
+
+  async function savePlace(name: string) {
+    if (!name || isFindingVideo) {
+      return;
+    }
+    (document.activeElement as HTMLElement | null)?.blur();
+    setErrorMessage("");
+    setIsFindingVideo(true);
+    try {
+      const place = await createPlaceWish({ userId, name });
+      track("place_save", { name: name.slice(0, 40), where: isSheet ? "sheet" : "home" });
+      onClose?.();
+      router.push(`/recipe/${place.id}?saved=1`);
+    } catch (error) {
+      console.error("Failed to save a place:", error);
+      setErrorMessage("가게를 담지 못했어요. 잠시 뒤에 다시 해 주세요.");
+    } finally {
+      setIsFindingVideo(false);
+    }
   }
 
   function handlePickExample(menu: string) {
@@ -381,7 +407,7 @@ export function TonightFunnel({
   function backToPick() {
     setInputText("");
     setErrorMessage("");
-    setMode("pick");
+    setMode("menu");
   }
 
   const backButton = (
@@ -524,12 +550,52 @@ export function TonightFunnel({
   const inputNode = (
     <>
         <main className={isSheet ? "px-6 pt-2" : "px-6 pt-7"}>
-          {backButton}
-          <h1 className="mt-3 text-[24px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
-            {isIngredientMode ? "어떤 재료로 해 먹을까요?" : "먹고 싶은 메뉴가 있어요"}
-          </h1>
+          {isIngredientMode && backButton}
+          {isIngredientMode ? (
+            <h1 className="mt-3 text-[24px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground">
+              어떤 재료로 해 먹을까요?
+            </h1>
+          ) : (
+            <>
+              <h1
+                className={`${isSheet ? "mt-1" : "mt-2"} text-[26px] leading-[1.38] font-bold tracking-[-0.02em] text-foreground`}
+              >
+                먹고 싶었던 거,
+                <br />
+                여기 모아 둬요
+              </h1>
+              <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
+                숏츠나 인스타에서 본 음식도, 가 보고 싶은 가게도 괜찮아요.
+              </p>
+              <div className="mt-6 inline-flex rounded-full bg-band p-1">
+                {(
+                  [
+                    ["food", "음식"],
+                    ["place", "가게"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setWishKind(key);
+                      setErrorMessage("");
+                    }}
+                    aria-pressed={wishKind === key}
+                    className={`rounded-full px-5 py-2 text-[14px] font-semibold transition-colors ${
+                      wishKind === key
+                        ? "bg-background text-foreground shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
+                        : "text-muted"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
 
-          <div className="mt-8 flex items-end gap-3 border-b-2 border-line pb-3 transition-colors focus-within:border-point">
+          <div className="mt-6 flex items-end gap-3 border-b-2 border-line pb-3 transition-colors focus-within:border-point">
             <input
               type="text"
               value={inputText}
@@ -546,13 +612,19 @@ export function TonightFunnel({
                   void startFromText(pasted.trim(), "typed");
                 }
               }}
-              placeholder={isIngredientMode ? "재료 이름" : "메뉴 이름, 링크, 레시피 글"}
+              placeholder={
+                isIngredientMode
+                  ? "재료 이름"
+                  : wishKind === "place"
+                    ? "가게 이름"
+                    : "메뉴 이름이나 링크"
+              }
               enterKeyHint="go"
               autoComplete="off"
               disabled={isFindingVideo}
               className="min-w-0 flex-1 bg-transparent text-[22px] font-semibold tracking-[-0.01em] text-foreground placeholder:font-medium placeholder:text-hint focus:outline-none disabled:opacity-60"
             />
-            {!trimmedInput && !isIngredientMode && (
+            {!trimmedInput && !isIngredientMode && wishKind === "food" && (
               <button
                 type="button"
                 onClick={() => void handlePaste()}
@@ -567,12 +639,12 @@ export function TonightFunnel({
             <p className="mt-3 text-sm leading-relaxed text-danger">{errorMessage}</p>
           )}
 
-          {!trimmedInput && (
+          {!trimmedInput && wishKind === "food" && (
             // 누르면 바로 시작하는 예시라, 여러 개 고르는 태그처럼 보이지 않게 사진 타일로 둔다(토스 홈 추천 서비스 모양).
             // 이름표는 토스 송금 화면의 "최근 보낸 계좌"처럼 짧게 붙여 입력칸과 둘 중 하나라는 게 읽히게 한다.
             <div className="mt-7">
               <p className="mb-2.5 text-[13px] font-semibold text-muted">
-                {isIngredientMode ? "추천 재료" : "추천 메뉴"}
+                {isIngredientMode ? "추천 재료" : "이런 것부터 담아 봐도 돼요"}
               </p>
               {/* 한 줄에 다 들어가게 둔다. 옆으로 넘기게 했더니 잘린 타일이 깨진 화면처럼 보이고 PC에서는 넘기기도 어려웠다. */}
               <div className={`grid gap-2.5 ${isIngredientMode ? "grid-cols-3" : "grid-cols-4"}`}>
@@ -612,11 +684,13 @@ export function TonightFunnel({
               isFindingVideo ? "disabled:opacity-80" : "disabled:opacity-30"
             }`}
           >
-            {isFindingVideo
-              ? "영상을 찾고 있어요"
-              : isLink
-                ? "레시피 읽기"
-                : "레시피 찾기"}
+            {wishKind === "place" && !isIngredientMode
+              ? isFindingVideo
+                ? "담고 있어요"
+                : "가게 담기"
+              : isFindingVideo
+                ? "영상을 찾고 있어요"
+                : "담기"}
           </button>
         </div>
     </>

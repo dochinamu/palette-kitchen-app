@@ -1,5 +1,6 @@
 import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
 import type {
+  EatenHow,
   CourseMenuSuggestion,
   CourseSavedMenu,
   CourseVideo,
@@ -178,6 +179,16 @@ export function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
     course_saved_at:
       typeof row.course_saved_at === "string" ? row.course_saved_at : null,
     course_saved_menus: parseCourseSavedMenus(row.course_saved_menus),
+    kind: row.kind === "place" ? "place" : "food",
+    wish_note:
+      typeof row.wish_note === "string" && row.wish_note.trim()
+        ? row.wish_note.trim()
+        : null,
+    eaten_at: typeof row.eaten_at === "string" ? row.eaten_at : null,
+    eaten_how:
+      row.eaten_how === "cook" || row.eaten_how === "order" || row.eaten_how === "go"
+        ? row.eaten_how
+        : null,
     created_at: typeof row.created_at === "string" ? row.created_at : "",
     updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
   };
@@ -626,4 +637,91 @@ export async function updateRecipeCourseSaved(params: {
   if (error) {
     throw error;
   }
+}
+
+/** 담을 때 고른 "언제 먹을래요?" 한마디. 비우면 null. */
+export async function updateRecipeWishNote(params: {
+  recipeId: string;
+  userId: string;
+  note: string | null;
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+  const note = params.note?.trim() ? params.note.trim().slice(0, 20) : null;
+  const { error } = await supabase
+    .from("recipes")
+    .update({ wish_note: note })
+    .eq("id", params.recipeId)
+    .eq("user_id", params.userId);
+  if (error) {
+    throw error;
+  }
+}
+
+/** "오늘 이거 먹을래요": 먹은 것으로 옮긴다. how가 null이면 다시 먹고 싶은 것으로 돌린다. */
+export async function updateRecipeEaten(params: {
+  recipeId: string;
+  userId: string;
+  how: EatenHow | null;
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+  const { error } = await supabase
+    .from("recipes")
+    .update({
+      eaten_how: params.how,
+      eaten_at: params.how ? new Date().toISOString() : null,
+    })
+    .eq("id", params.recipeId)
+    .eq("user_id", params.userId);
+  if (error) {
+    throw error;
+  }
+}
+
+/** 가게를 담는다. 레시피를 읽지 않으니 담기 횟수를 쓰지 않는다. */
+export async function createPlaceWish(params: {
+  userId?: string | null;
+  name: string;
+}): Promise<Recipe> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  let activeUserId = params.userId ?? null;
+  if (!activeUserId) {
+    const anonymousUser = await ensureAnonymousSession();
+    activeUserId = anonymousUser?.id ?? null;
+  }
+  if (!activeUserId) {
+    throw new Error("Anonymous user session is unavailable.");
+  }
+
+  const { data, error } = await supabase
+    .from("recipes")
+    .insert({
+      user_id: activeUserId,
+      video_url: null,
+      video_id: null,
+      photo_url: null,
+      source: "manual",
+      name: params.name.trim().slice(0, 40),
+      start_seconds: null,
+      ingredients: [],
+      steps: [],
+      kind: "place",
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return normalizeRecipeRow(data as Record<string, unknown>);
 }

@@ -7,6 +7,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { BowlIcon } from "@/components/BowlIcon";
 import { useImportJobs } from "@/components/ImportJobsProvider";
+import { WishActions } from "@/components/WishActions";
 import { findCourseTreeForRecipe, flattenCourseTree } from "@/lib/course-tree";
 import { createUserFolder, fetchUserFolderRows } from "@/lib/folders";
 import { navigateBackOrFallback, navigateToOrBack } from "@/lib/navigation-history";
@@ -109,6 +110,7 @@ export function RecipeDetailView() {
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const ingredientsRef = useRef<HTMLElement | null>(null);
 
   const currentKey = user && recipeId ? `${user.id}:${recipeId}` : null;
 
@@ -507,7 +509,7 @@ export function RecipeDetailView() {
           href="/"
           className="flex items-center justify-between gap-3 bg-point-light px-5 py-3 text-sm font-semibold text-foreground"
         >
-          <span>이 레시피를 내 코스에 담았어요</span>
+          <span>먹고 싶은 것에 담았어요</span>
           <span className="shrink-0 text-muted">보기</span>
         </Link>
       )}
@@ -610,6 +612,67 @@ export function RecipeDetailView() {
           )}
         </div>
 
+        {user && (
+          <WishActions
+            recipe={recipe}
+            userId={user.id}
+            onChange={setRecipe}
+            onCook={() => {
+              ingredientsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        )}
+
+        {recipe.ingredients.length > 0 && (
+        <section ref={ingredientsRef} className="mt-8 scroll-mt-4">
+          <h2 className="text-base font-bold tracking-tight text-foreground">
+            재료
+          </h2>
+
+          <ul className="mt-3 divide-y divide-line border-t border-line">
+            {recipe.ingredients.map((ingredient, index) => (
+              <li
+                key={`${ingredient.name}-${index}`}
+                className="flex items-center justify-between gap-3 py-3.5"
+              >
+                <span className="min-w-0 flex-1 break-words text-[15px] leading-snug text-foreground">
+                  {ingredient.name}
+                </span>
+
+                {ingredient.amount ? (
+                  <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
+                    {ingredient.amount}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+        )}
+
+        {recipe.steps.length > 0 && (
+        <section className="mt-9">
+          <h2 className="text-base font-bold tracking-tight text-foreground">
+            만드는 법
+          </h2>
+
+          <ol className="mt-3.5 flex flex-col gap-4">
+            {recipe.steps.map((stepText, index) => (
+              <li key={index} className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-foreground">
+                  {index + 1}
+                </span>
+                <p className="min-w-0 flex-1 break-words text-[15px] leading-relaxed text-foreground">
+                  {stepText}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+        )}
+
+        {recipe.kind !== "place" && (
+          <div className="mt-6">
         {coursePreview ? (
           <Link
             href={`/course/${recipe.id}`}
@@ -713,7 +776,7 @@ export function RecipeDetailView() {
                   }}
                   className="w-full rounded-xl bg-point-light py-3.5 text-sm font-semibold text-foreground transition-opacity active:opacity-80"
                 >
-                  이 재료로 다음 끼니 찾기
+                  이 재료로 또 먹을 만한 것 찾기
                 </button>
                 {courseMenuError && (
                   <p className="mt-2 text-center text-xs text-point-ink">
@@ -724,50 +787,8 @@ export function RecipeDetailView() {
             )}
           </section>
         )}
-
-        <section className="mt-8">
-          <h2 className="text-base font-bold tracking-tight text-foreground">
-            재료
-          </h2>
-
-          <ul className="mt-3 divide-y divide-line border-t border-line">
-            {recipe.ingredients.map((ingredient, index) => (
-              <li
-                key={`${ingredient.name}-${index}`}
-                className="flex items-center justify-between gap-3 py-3.5"
-              >
-                <span className="min-w-0 flex-1 break-words text-[15px] leading-snug text-foreground">
-                  {ingredient.name}
-                </span>
-
-                {ingredient.amount ? (
-                  <span className="max-w-[45%] shrink-0 break-words text-right text-sm text-muted">
-                    {ingredient.amount}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="mt-9">
-          <h2 className="text-base font-bold tracking-tight text-foreground">
-            만드는 법
-          </h2>
-
-          <ol className="mt-3.5 flex flex-col gap-4">
-            {recipe.steps.map((stepText, index) => (
-              <li key={index} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-point-light text-xs font-bold text-foreground">
-                  {index + 1}
-                </span>
-                <p className="min-w-0 flex-1 break-words text-[15px] leading-relaxed text-foreground">
-                  {stepText}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
+          </div>
+        )}
 
         <div className="mt-12 flex justify-center border-t border-line pt-6">
           <button
@@ -775,7 +796,7 @@ export function RecipeDetailView() {
             onClick={() => setIsDeleteDialogOpen(true)}
             className="text-sm text-muted"
           >
-            레시피 삭제
+            {recipe.kind === "place" ? "가게 지우기" : "레시피 삭제"}
           </button>
         </div>
       </main>

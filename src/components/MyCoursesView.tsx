@@ -9,7 +9,6 @@ import { AccountSheet } from "@/components/AccountSheet";
 import { AppFooter } from "@/components/AppFooter";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { FloatingAddButton } from "@/components/FloatingAddButton";
-import { FolderCover } from "@/components/FolderCover";
 import { BoltIcon } from "@/components/BoltIcon";
 import {
   IMPORT_EXHAUSTED_MESSAGE,
@@ -20,17 +19,65 @@ import { RemainingImportsBadge } from "@/components/RemainingImportsBadge";
 import { SaveAppBanner } from "@/components/SaveAppBanner";
 import { TonightFunnel } from "@/components/TonightFunnel";
 import { useImportJobs } from "@/components/ImportJobsProvider";
-import {
-  buildCoursePlaylist,
-  getPlaylistItemImage,
-  getPlaylistItemName,
-} from "@/lib/course-playlist";
-import { buildCourseTrees } from "@/lib/course-tree";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
 import { fetchUserRecipes } from "@/lib/recipes";
 import { track } from "@/lib/track";
 import type { Recipe } from "@/types/recipe";
+
+const WALL_ASPECTS = ["aspect-[4/5]", "aspect-square", "aspect-[5/6]", "aspect-[3/4]"];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function daysBetween(from: string | null | undefined, to: number): number | null {
+  const start = Date.parse(from ?? "");
+  if (!Number.isFinite(start)) {
+    return null;
+  }
+  return Math.max(0, Math.floor((to - start) / DAY_MS));
+}
+
+function describeDays(days: number): string {
+  if (days >= 60) {
+    return `${Math.floor(days / 30)}달`;
+  }
+  if (days >= 30) {
+    return "한 달";
+  }
+  if (days >= 14) {
+    return `${Math.floor(days / 7)}주`;
+  }
+  return `${days}일`;
+}
+
+function formatSince(createdAt: string | null | undefined): string {
+  const days = daysBetween(createdAt, Date.now());
+  if (days === null) {
+    return "";
+  }
+  return days === 0 ? "오늘 담았어요" : `${describeDays(days)} 전에 담았어요`;
+}
+
+const EATEN_HOW_LABEL = {
+  cook: "해 먹었어요",
+  order: "시켜 먹었어요",
+  go: "가서 먹었어요",
+} as const;
+
+function formatEaten(recipe: Recipe): string {
+  const eatenAt = Date.parse(recipe.eaten_at ?? "");
+  if (!Number.isFinite(eatenAt)) {
+    return "";
+  }
+  const date = new Date(eatenAt);
+  const how = recipe.eaten_how ? EATEN_HOW_LABEL[recipe.eaten_how] : "먹었어요";
+  const first = `${date.getMonth() + 1}월 ${date.getDate()}일, ${how}`;
+  const waited = daysBetween(recipe.created_at, eatenAt);
+  if (waited === null || waited === 0) {
+    return first;
+  }
+  return `${first}. 담고 ${describeDays(waited)} 만이에요.`;
+}
 
 function normalizeSearch(text: string): string {
   return text.replace(/\s+/g, "").toLowerCase();
@@ -49,7 +96,7 @@ export function MyCoursesView({
   const [newSheetText, setNewSheetText] = useState("");
   const [searchText, setSearchText] = useState("");
   const { isExhausted } = useImportQuota();
-  const [tab, setTab] = useState<"all" | "course">("all");
+  const [tab, setTab] = useState<"wish" | "eaten">("wish");
   const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
   useEffect(() => {
@@ -104,103 +151,41 @@ export function MyCoursesView({
 
   const isLoading = !isReady || (Boolean(userId) && loadedUserId !== userId);
   const visibleRecipes = useMemo(() => (user ? recipes : []), [user, recipes]);
-  const courseTrees = useMemo(
-    () => buildCourseTrees(visibleRecipes),
-    [visibleRecipes],
-  );
-  // 첫 끼마다 카드 하나. 담아 둔 끼니와 이어 먹기로 찾아 둔 다음 끼니 사진이 같은 카드에 모인다.
-  const courseCards = useMemo(() => {
-    const nonRootIds = new Set<string>();
-    for (const tree of courseTrees) {
-      for (const id of tree.recipeIds) {
-        if (id !== tree.root.recipe.id) {
-          nonRootIds.add(id);
-        }
-      }
-    }
-    const cards: {
-      id: string;
-      title: string;
-      images: { url: string; alt: string }[];
-      count: number;
-      at: number;
-      searchText: string;
-    }[] = [];
-    for (const root of visibleRecipes) {
-      if (nonRootIds.has(root.id)) {
-        continue;
-      }
-      const playlist = buildCoursePlaylist(visibleRecipes, root.id);
-      let at = 0;
-      for (const item of playlist) {
-        if (item.kind === "saved") {
-          const created = Date.parse(item.recipe.created_at ?? "");
-          if (Number.isFinite(created) && created > at) {
-            at = created;
-          }
-        }
-      }
-      cards.push({
-        id: root.id,
-        title: root.name ?? "",
-        // 카드 사진과 끼니 수는 담은 끼니만. 찾아 둔 다음 끼니는 코스 화면에서 따로 보여 준다.
-        images: playlist.flatMap((item) => {
-          if (item.kind !== "saved") {
-            return [];
-          }
-          const url = getPlaylistItemImage(item);
-          return url ? [{ url, alt: getPlaylistItemName(item) }] : [];
-        }),
-        count: playlist.filter((item) => item.kind === "saved").length,
-        at,
-        // 코스 안 레시피 이름, 재료, 찾아 둔 다음 끼니 이름으로 찾을 수 있게 모아 둔다.
-        searchText: normalizeSearch(
-          playlist
-            .map((item) =>
-              item.kind === "saved"
-                ? [
-                    item.recipe.name ?? "",
-                    ...item.recipe.ingredients.map((ingredient) => ingredient.name),
-                  ].join(" ")
-                : item.menu.name,
-            )
-            .join(" "),
-        ),
-      });
-    }
-    return cards.sort((x, y) => y.at - x.at);
-  }, [visibleRecipes, courseTrees]);
-
   const trimmedSearch = searchText.trim();
-  const filteredCards = useMemo(() => {
-    const query = normalizeSearch(trimmedSearch);
-    if (!query) {
-      return courseCards;
-    }
-    return courseCards.filter((card) => card.searchText.includes(query));
-  }, [courseCards, trimmedSearch]);
-
-  // 전체 탭: 담은 레시피를 하나씩, 최근에 담은 순서로.
+  // 먹고 싶은 것: 아직 꺼내지 않은 것, 최근에 담은 순서로.
+  // 먹은 것: 꺼낸 것, 최근에 먹은 순서로.
   const filteredRecipes = useMemo(() => {
     const query = normalizeSearch(trimmedSearch);
-    const sorted = [...visibleRecipes].sort(
-      (x, y) => Date.parse(y.created_at ?? "") - Date.parse(x.created_at ?? ""),
+    const list = visibleRecipes.filter((recipe) =>
+      tab === "eaten" ? Boolean(recipe.eaten_at) : !recipe.eaten_at,
     );
+    const at = (recipe: Recipe) =>
+      Date.parse((tab === "eaten" ? recipe.eaten_at : recipe.created_at) ?? "") || 0;
+    const sorted = list.sort((x, y) => at(y) - at(x));
     if (!query) {
       return sorted;
     }
     return sorted.filter((recipe) =>
       normalizeSearch(
-        [recipe.name ?? "", ...recipe.ingredients.map((item) => item.name)].join(" "),
+        [
+          recipe.name ?? "",
+          recipe.wish_note ?? "",
+          ...recipe.ingredients.map((item) => item.name),
+        ].join(" "),
       ).includes(query),
     );
-  }, [visibleRecipes, trimmedSearch]);
+  }, [visibleRecipes, trimmedSearch, tab]);
 
-  const isEmptyResult =
-    tab === "all" ? filteredRecipes.length === 0 : filteredCards.length === 0;
+  const wishCount = useMemo(
+    () => visibleRecipes.filter((recipe) => !recipe.eaten_at).length,
+    [visibleRecipes],
+  );
+  const eatenCount = visibleRecipes.length - wishCount;
+
+  const isEmptyResult = filteredRecipes.length === 0;
 
   // 검색은 글자를 칠 때마다가 아니라, 1.5초 멈췄을 때 한 번 남긴다.
-  const searchResultCount = tab === "all" ? filteredRecipes.length : filteredCards.length;
+  const searchResultCount = filteredRecipes.length;
   useEffect(() => {
     if (!trimmedSearch) {
       return;
@@ -275,10 +260,10 @@ export function MyCoursesView({
       <div className="mt-3 flex items-end">
         {(
           [
-            ["all", "전체"],
-            ["course", "코스"],
+            ["wish", "먹고 싶은 것", wishCount],
+            ["eaten", "먹은 것", eatenCount],
           ] as const
-        ).map(([key, label], index) => {
+        ).map(([key, label, count], index) => {
           const isActive = tab === key;
           const flare = 14;
           return (
@@ -292,13 +277,16 @@ export function MyCoursesView({
                 setTab(key);
               }}
               aria-pressed={isActive}
-              className={`relative flex h-[46px] min-w-[96px] items-center justify-center rounded-t-[16px] px-6 text-[18px] font-medium tracking-[-0.01em] transition-colors ${
+              className={`relative flex h-[46px] min-w-[96px] items-center justify-center rounded-t-[16px] px-5 text-[17px] font-medium tracking-[-0.01em] transition-colors ${
                 isActive
                   ? "z-10 bg-background text-foreground shadow-[0_-1px_8px_rgba(70,50,20,0.06)]"
                   : "border border-b-0 border-line text-muted"
               }`}
             >
               {label}
+              {!isLoading && (
+                <span className="ml-1.5 text-[15px] text-muted">{count}</span>
+              )}
               {isActive ? (
                 <>
                   {index > 0 ? (
@@ -359,13 +347,13 @@ export function MyCoursesView({
         ) : visibleRecipes.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center pb-16 text-center">
             <p className="text-[15px] font-medium text-foreground">
-              아직 담은 레시피가 없어요
+              아직 담은 게 없어요
             </p>
             <Link
               href="/"
               className="mt-5 rounded-xl bg-point px-5 py-3 text-[15px] font-semibold text-white"
             >
-              오늘 저녁 메뉴 고르기
+              먹고 싶은 것 담기
             </Link>
           </div>
         ) : (
@@ -385,7 +373,7 @@ export function MyCoursesView({
               type="search"
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
-              placeholder="레시피나 재료 검색"
+              placeholder={tab === "eaten" ? "먹은 것 검색" : "먹고 싶은 것 검색"}
               enterKeyHint="search"
               className="min-w-0 flex-1 bg-transparent text-[17px] text-foreground placeholder:text-hint focus:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
@@ -406,7 +394,7 @@ export function MyCoursesView({
           {isEmptyResult && trimmedSearch ? (
             <div className="flex flex-col items-center pt-10 text-center">
               <p className="text-[17px] text-foreground">
-                &lsquo;{trimmedSearch}&rsquo; 레시피는 아직 담지 않았어요
+                &lsquo;{trimmedSearch}&rsquo;은 아직 담지 않았어요
               </p>
               <button
                 type="button"
@@ -423,53 +411,77 @@ export function MyCoursesView({
                 }`}
               >
                 <BoltIcon className="h-[16px] w-[16px]" muted={isExhausted} />
-                영상에서 찾아 담기
+                찾아서 담기
               </button>
               {isExhausted && (
                 <p className="mt-3 text-[13px] text-muted">{IMPORT_EXHAUSTED_MESSAGE}</p>
               )}
             </div>
-          ) : tab === "all" ? (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-7">
-            {filteredRecipes.map((recipe) => (
-              <li key={recipe.id} className="min-w-0">
+          ) : isEmptyResult ? (
+            <div className="flex flex-col items-center pt-12 text-center">
+              <p className="text-[15px] leading-relaxed text-muted">
+                {tab === "eaten"
+                  ? "먹고 싶은 것을 꺼내 먹으면 여기에 모여요."
+                  : "먹고 싶은 게 생기면 + 를 눌러 담아요."}
+              </p>
+            </div>
+          ) : tab === "wish" ? (
+          // 먹고 싶은 것: 사진이 먼저 보이게 두 줄 벽돌처럼 쌓는다. 칸 높이를 조금씩 달리해 메뉴판이 아니라 모아 둔 벽처럼 보이게.
+          <ul className="columns-2 gap-3">
+            {filteredRecipes.map((recipe, index) => (
+              <li key={recipe.id} className="mb-6 break-inside-avoid">
                 <Link
                   href={`/recipe/${recipe.id}`}
-                  onClick={() => track("recipe_open", { from: "all", recipe_id: recipe.id })}
+                  onClick={() => track("recipe_open", { from: "wish", recipe_id: recipe.id })}
                   className="group flex min-w-0 flex-col"
                 >
                   <RecipeCover
                     recipe={recipe}
-                    aspectClassName="aspect-[6/7]"
+                    aspectClassName={WALL_ASPECTS[index % WALL_ASPECTS.length]}
                     roundedClassName="rounded-2xl"
                   />
-                  <p className="mt-3 line-clamp-2 text-[18px] leading-snug font-medium tracking-[-0.01em] text-foreground">
+                  <p className="mt-2.5 line-clamp-2 px-0.5 text-[16px] leading-snug font-semibold tracking-[-0.01em] text-foreground">
                     {recipe.name}
                   </p>
+                  {recipe.wish_note ? (
+                    <span className="mt-1.5 self-start rounded-full bg-point-light px-2.5 py-0.5 text-[12px] font-semibold text-point-ink">
+                      {recipe.wish_note}
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 px-0.5 text-[13px] text-muted">
+                      {formatSince(recipe.created_at)}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}
           </ul>
           ) : (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-7">
-            {filteredCards.map((card) => (
-              <li key={card.id} className="min-w-0">
+          // 먹은 것: 꺼낸 날과 어떻게 먹었는지, 담고 얼마 만에 먹었는지만 조용히 보여 준다.
+          <ul className="flex flex-col">
+            {filteredRecipes.map((recipe) => (
+              <li key={recipe.id}>
                 <Link
-                  href={card.count > 1 ? `/course/${card.id}` : `/recipe/${card.id}`}
-                  onClick={() =>
-                    card.count > 1
-                      ? track("course_open", { from: "home", course_id: card.id })
-                      : track("recipe_open", { from: "course", recipe_id: card.id })
-                  }
-                  className="group flex min-w-0 flex-col"
+                  href={`/recipe/${recipe.id}`}
+                  onClick={() => track("recipe_open", { from: "eaten", recipe_id: recipe.id })}
+                  className="flex items-center gap-3.5 py-2.5 active:opacity-70"
                 >
-                  <FolderCover imageUrls={card.images} aspectClassName="aspect-[6/7]" />
-                  <p className="mt-3 line-clamp-2 text-[18px] leading-snug font-medium tracking-[-0.01em] text-foreground">
-                    {card.title}
-                  </p>
-                  <p className="mt-0.5 text-[17px] text-muted">
-                    {card.count > 1 ? `${card.count}끼 코스` : "한 끼"}
-                  </p>
+                  <span className="w-16 shrink-0">
+                    <RecipeCover
+                      recipe={recipe}
+                      aspectClassName="aspect-square"
+                      roundedClassName="rounded-xl"
+                      iconClassName="h-7 w-7"
+                    />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[16px] font-semibold text-foreground">
+                      {recipe.name}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">
+                      {formatEaten(recipe)}
+                    </span>
+                  </span>
                 </Link>
               </li>
             ))}
