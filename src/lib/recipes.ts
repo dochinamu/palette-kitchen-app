@@ -1,6 +1,7 @@
 import { ensureAnonymousSession, getSupabaseClient } from "@/lib/supabase";
 import type {
   EatenHow,
+  WishKind,
   CourseMenuSuggestion,
   CourseSavedMenu,
   CourseVideo,
@@ -683,10 +684,20 @@ export async function updateRecipeEaten(params: {
   }
 }
 
-/** 가게를 담는다. 레시피를 읽지 않으니 담기 횟수를 쓰지 않는다. */
-export async function createPlaceWish(params: {
+/**
+ * 먹고 싶은 것을 바로 담는다. 레시피를 읽지 않으니 담기 횟수를 쓰지 않는다.
+ * 사진 카드에서 고른 것, 복사해 온 링크, 가게 이름이 여기로 들어온다.
+ */
+export async function createQuickWish(params: {
   userId?: string | null;
   name: string;
+  kind: WishKind;
+  photoUrl?: string | null;
+  videoUrl?: string | null;
+  videoId?: string | null;
+  sourceUrl?: string | null;
+  source?: "manual" | "youtube" | "instagram" | "tiktok" | "web";
+  wishNote?: string | null;
 }): Promise<Recipe> {
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -702,19 +713,22 @@ export async function createPlaceWish(params: {
     throw new Error("Anonymous user session is unavailable.");
   }
 
+  const note = params.wishNote?.trim() ? params.wishNote.trim().slice(0, 20) : null;
   const { data, error } = await supabase
     .from("recipes")
     .insert({
       user_id: activeUserId,
-      video_url: null,
-      video_id: null,
-      photo_url: null,
-      source: "manual",
+      video_url: params.videoUrl ?? null,
+      video_id: params.videoId ?? null,
+      source_url: params.sourceUrl ?? params.videoUrl ?? null,
+      photo_url: params.photoUrl ?? null,
+      source: params.source ?? "manual",
       name: params.name.trim().slice(0, 40),
       start_seconds: null,
       ingredients: [],
       steps: [],
-      kind: "place",
+      kind: params.kind,
+      wish_note: note,
     })
     .select("*")
     .single();
@@ -724,4 +738,12 @@ export async function createPlaceWish(params: {
   }
 
   return normalizeRecipeRow(data as Record<string, unknown>);
+}
+
+/** 가게를 담는다. */
+export async function createPlaceWish(params: {
+  userId?: string | null;
+  name: string;
+}): Promise<Recipe> {
+  return createQuickWish({ ...params, kind: "place" });
 }

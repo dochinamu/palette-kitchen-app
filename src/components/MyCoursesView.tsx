@@ -17,6 +17,7 @@ import {
 import { RecipeCover } from "@/components/RecipeCover";
 import { RemainingImportsBadge } from "@/components/RemainingImportsBadge";
 import { SaveAppBanner } from "@/components/SaveAppBanner";
+import { PasteWishSheet } from "@/components/PasteWishSheet";
 import { TonightFunnel } from "@/components/TonightFunnel";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
@@ -124,6 +125,25 @@ export function MyCoursesView({
   const userId = user?.id ?? null;
   const { recipesRevision } = useImportJobs();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [pasteText, setPasteText] = useState<string | null>(null);
+  const [pasteHint, setPasteHint] = useState("");
+
+  // 숏츠나 인스타에서 본 순간 링크만 복사해 두고, 여기서 한 번 눌러 담는다.
+  // 브라우저는 누르기 전에는 복사한 걸 읽게 해 주지 않아서, 저절로 뜨지 않고 버튼을 둔다.
+  async function handlePasteWish() {
+    setPasteHint("");
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        setPasteHint("복사한 게 없어요. 숏츠나 인스타에서 링크를 복사해 오세요.");
+        return;
+      }
+      track("wish_paste_open", {});
+      setPasteText(text);
+    } catch {
+      setPasteHint("붙여 넣기를 허용하면 바로 담을 수 있어요.");
+    }
+  }
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -391,6 +411,28 @@ export function MyCoursesView({
             )}
           </label>
 
+          {isHome && tab === "wish" && !trimmedSearch && (
+            <div className="mb-5">
+              <button
+                type="button"
+                onClick={() => void handlePasteWish()}
+                className="flex w-full items-center gap-3 rounded-2xl bg-band px-4 py-3.5 text-left active:opacity-80"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-background text-point-ink">
+                  <svg viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]" aria-hidden="true">
+                    <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="M8 6H6.5A1.5 1.5 0 0 0 5 7.5v11A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-11A1.5 1.5 0 0 0 17.5 6H16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-foreground">복사한 링크 담기</span>
+                  <span className="mt-0.5 block text-[13px] text-muted">숏츠나 인스타에서 본 걸 링크만 복사해 와요.</span>
+                </span>
+              </button>
+              {pasteHint && <p className="mt-2 px-1 text-[13px] text-muted">{pasteHint}</p>}
+            </div>
+          )}
+
           {isEmptyResult && trimmedSearch ? (
             <div className="flex flex-col items-center pt-10 text-center">
               <p className="text-[17px] text-foreground">
@@ -504,6 +546,10 @@ export function MyCoursesView({
           autoStart={Boolean(newSheetText)}
           onClose={() => setIsNewSheetOpen(false)}
         />
+      )}
+
+      {pasteText !== null && (
+        <PasteWishSheet text={pasteText} userId={userId} onClose={() => setPasteText(null)} />
       )}
 
       {isHome && (

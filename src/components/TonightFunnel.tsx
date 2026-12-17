@@ -16,7 +16,7 @@ import { AccountSheet } from "@/components/AccountSheet";
 import { useAuth } from "@/components/AnonymousAuthProvider";
 import { useImportJobs } from "@/components/ImportJobsProvider";
 import { parseOAuthErrorFromUrl } from "@/lib/oauth-error";
-import { createPlaceWish, fetchUserRecipes } from "@/lib/recipes";
+import { createPlaceWish, createQuickWish, fetchUserRecipes } from "@/lib/recipes";
 import { navigateBackOrFallback } from "@/lib/navigation-history";
 import { openRecipe } from "@/lib/open-recipe";
 import { getSupabaseAccessToken } from "@/lib/supabase";
@@ -24,6 +24,20 @@ import { extractYouTubeVideoId } from "@/lib/youtube";
 import type { CourseVideo, Recipe } from "@/types/recipe";
 
 const MAX_MENU_LENGTH = 30;
+// 처음 온 사람은 "뭐 먹고 싶었어요?"에 답하지 못한다. 대신 사진을 보면 "아 이거" 하고 알아본다(12/18).
+// 시켜 먹거나 가서 먹을 것을 앞에, 해 먹을 것을 뒤에 섞었다. 사진은 public/wish-picks.
+type WishPick = { key: string; label: string; kind: "food" | "place" };
+const WISH_PICKS: WishPick[] = [
+  { key: "mala", label: "마라탕", kind: "food" },
+  { key: "hdl", label: "하이디라오", kind: "place" },
+  { key: "yeop", label: "로제 떡볶이", kind: "food" },
+  { key: "gop", label: "곱창", kind: "food" },
+  { key: "sushi", label: "초밥 오마카세", kind: "food" },
+  { key: "jeyuk", label: "제육볶음", kind: "food" },
+  { key: "kimchi", label: "김치찌개", kind: "food" },
+  { key: "curry", label: "카레", kind: "food" },
+  { key: "chick", label: "닭가슴살 덮밥", kind: "food" },
+];
 // 뭘 먹을지 바로 안 떠오르는 사람을 위한 예시. 재료를 묶음으로 사게 되는 메뉴라 이어 먹기의 첫 끼로 맞는다.
 type ExamplePick = { label: string; thumbnailUrl: string };
 const ytThumb = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
@@ -146,6 +160,10 @@ export function TonightFunnel({
   const [accountErrorMessage, setAccountErrorMessage] = useState("");
 
   const trimmedInput = inputText.trim();
+  // 사진 카드에서 고른 것들. 직접 적기를 누르면 입력 칸이 나온다. + 버튼 창은 뭔가 담으러 온 거라 입력 칸부터.
+  const [pickedKeys, setPickedKeys] = useState<string[]>([]);
+  const [showManual, setShowManual] = useState(isSheet || Boolean(initialText));
+  const { notifyRecipesSaved } = useImportJobs();
 
   useEffect(() => {
     if (isSheet) {
@@ -260,8 +278,48 @@ export function TonightFunnel({
     return data.videos[0] ?? null;
   }
 
+  function togglePick(key: string) {
+    setPickedKeys((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
+    );
+  }
+
+  async function savePicks() {
+    if (pickedKeys.length === 0 || isFindingVideo) {
+      return;
+    }
+    setErrorMessage("");
+    setIsFindingVideo(true);
+    try {
+      const saved: Recipe[] = [];
+      for (const pick of WISH_PICKS.filter((item) => pickedKeys.includes(item.key))) {
+        saved.push(
+          await createQuickWish({
+            userId,
+            name: pick.label,
+            kind: pick.kind,
+            photoUrl: `/wish-picks/${pick.key}.jpg`,
+          }),
+        );
+      }
+      track("wish_picks", { count: saved.length, keys: pickedKeys.join(",") });
+      setPickedKeys([]);
+      notifyRecipesSaved(saved);
+      onClose?.();
+    } catch (error) {
+      console.error("Failed to save picks:", error);
+      setErrorMessage("담지 못했어요. 잠시 뒤에 다시 해 주세요.");
+    } finally {
+      setIsFindingVideo(false);
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isPicking) {
+      void savePicks();
+      return;
+    }
     if (wishKind === "place" && mode === "menu") {
       void savePlace(trimmedInput);
       return;
@@ -545,6 +603,7 @@ export function TonightFunnel({
   );
 
   const isIngredientMode = mode === "ingredient";
+  const isPicking = mode === "menu" && !showManual;
   const exampleChips = isIngredientMode ? EXAMPLE_INGREDIENTS : EXAMPLE_MENUS;
 
   const inputNode = (
@@ -562,11 +621,14 @@ export function TonightFunnel({
               >
                 먹고 싶었던 거,
                 <br />
-                여기 모아 둬요
+                {isPicking ? "눌러서 담아요" : "여기 모아 둬요"}
               </h1>
               <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
-                숏츠나 인스타에서 본 음식도, 가 보고 싶은 가게도 괜찮아요.
+                {isPicking
+                  ? "보다가 \u201c아 이거\u201d 싶은 걸 골라요."
+                  : "숏츠나 인스타에서 본 음식도, 가 보고 싶은 가게도 괜찮아요."}
               </p>
+              {!isPicking && (
               <div className="mt-6 inline-flex rounded-full bg-band p-1">
                 {(
                   [
@@ -592,9 +654,72 @@ export function TonightFunnel({
                   </button>
                 ))}
               </div>
+              )}
             </>
           )}
 
+          {isPicking ? (
+            <>
+              <div className="mt-6 grid grid-cols-3 gap-x-2.5 gap-y-3.5">
+                {WISH_PICKS.map((pick) => {
+                  const picked = pickedKeys.includes(pick.key);
+                  return (
+                    <button
+                      key={pick.key}
+                      type="button"
+                      aria-pressed={picked}
+                      onClick={() => togglePick(pick.key)}
+                      className="flex min-w-0 flex-col text-center transition-transform active:scale-[0.97]"
+                    >
+                      <span
+                        className="relative aspect-square w-full overflow-hidden rounded-2xl bg-surface"
+                      >
+                        <Image
+                          src={`/wish-picks/${pick.key}.jpg`}
+                          alt=""
+                          fill
+                          unoptimized
+                          sizes="130px"
+                          className="object-cover"
+                        />
+                        {picked && <span className="absolute inset-0 rounded-2xl ring-[3px] ring-point ring-inset" />}
+                        <span
+                          className={`absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[15px] font-semibold ${
+                            picked ? "bg-point text-white" : "bg-white/95 text-point-ink"
+                          }`}
+                        >
+                          {picked ? (
+                            <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
+                              <path d="M5 12.5L10 17L19 7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          ) : (
+                            "+"
+                          )}
+                        </span>
+                      </span>
+                      <span className="mt-1.5 truncate text-[14px] font-semibold text-foreground">
+                        {pick.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {errorMessage && (
+                <p className="mt-3 text-sm leading-relaxed text-danger">{errorMessage}</p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowManual(true);
+                  track("wish_manual_open", { picked: pickedKeys.length });
+                }}
+                className="mx-auto mt-6 block text-[14px] text-muted underline underline-offset-4"
+              >
+                찾는 게 없으면 직접 적어요
+              </button>
+            </>
+          ) : (
+          <>
           <div className="mt-6 flex items-end gap-3 border-b-2 border-line pb-3 transition-colors focus-within:border-point">
             <input
               type="text"
@@ -639,7 +764,7 @@ export function TonightFunnel({
             <p className="mt-3 text-sm leading-relaxed text-danger">{errorMessage}</p>
           )}
 
-          {!trimmedInput && wishKind === "food" && (
+          {!trimmedInput && isIngredientMode && (
             // 누르면 바로 시작하는 예시라, 여러 개 고르는 태그처럼 보이지 않게 사진 타일로 둔다(토스 홈 추천 서비스 모양).
             // 이름표는 토스 송금 화면의 "최근 보낸 계좌"처럼 짧게 붙여 입력칸과 둘 중 하나라는 게 읽히게 한다.
             <div className="mt-7">
@@ -674,17 +799,34 @@ export function TonightFunnel({
               </div>
             </div>
           )}
+          {mode === "menu" && !isSheet && !initialText && (
+            <button
+              type="button"
+              onClick={() => setShowManual(false)}
+              className="mx-auto mt-7 block text-[14px] text-muted underline underline-offset-4"
+            >
+              사진에서 고를래요
+            </button>
+          )}
+          </>
+          )}
         </main>
 
         <div className="sticky bottom-0 mt-auto bg-background px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <button
             type="submit"
-            disabled={!trimmedInput || isFindingVideo}
+            disabled={(isPicking ? pickedKeys.length === 0 : !trimmedInput) || isFindingVideo}
             className={`h-14 w-full rounded-2xl bg-point text-[17px] font-semibold text-white transition-[transform,opacity] active:scale-[0.98] disabled:active:scale-100 ${
               isFindingVideo ? "disabled:opacity-80" : "disabled:opacity-30"
             }`}
           >
-            {wishKind === "place" && !isIngredientMode
+            {isPicking
+              ? isFindingVideo
+                ? "담고 있어요"
+                : pickedKeys.length > 0
+                  ? `${pickedKeys.length}개 담기`
+                  : "먹고 싶었던 걸 눌러 주세요"
+              : wishKind === "place" && !isIngredientMode
               ? isFindingVideo
                 ? "담고 있어요"
                 : "가게 담기"
