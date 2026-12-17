@@ -13,17 +13,17 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Palette Kitchen",
-  description: "부지런하지 않아도 나를 챙기는 한 끼, 팔레트키친",
+  description: "먹고 싶었던 걸, 제대로 먹는 한 끼. 팔레트키친",
   openGraph: {
     title: "Palette Kitchen",
     description:
-      "부지런하지 않아도 나를 챙기는 한 끼, 팔레트키친",
+      "먹고 싶었던 걸, 제대로 먹는 한 끼. 팔레트키친",
   },
   twitter: {
     card: "summary_large_image",
     title: "Palette Kitchen",
     description:
-      "부지런하지 않아도 나를 챙기는 한 끼, 팔레트키친",
+      "먹고 싶었던 걸, 제대로 먹는 한 끼. 팔레트키친",
   },
   appleWebApp: {
     capable: true,

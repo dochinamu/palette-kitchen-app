@@ -9,8 +9,8 @@ export const size = {
 };
 export const contentType = "image/png";
 
-const HEADLINE_LINE_1 = "같은 재료로도";
-const HEADLINE_LINE_2 = "매번 다른 한 끼";
+const HEADLINE_LINE_1 = "먹고 싶었던 걸,";
+const HEADLINE_LINE_2 = "제대로 먹는 한 끼";
 const BRAND_NAME = "Palette Kitchen";
 
 export default async function Image() {

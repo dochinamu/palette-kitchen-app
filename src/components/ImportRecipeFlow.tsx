@@ -518,7 +518,7 @@ export function ImportRecipeFlow() {
             className="pointer-events-auto flex max-w-full flex-col items-start rounded-full border border-line bg-background px-4 py-2.5 text-left shadow-[0_6px_18px_rgba(31,26,23,0.12)] transition-transform active:scale-[0.98]"
           >
             <span className="truncate text-xs font-semibold text-foreground">
-              레시피를 내 코스에 담았어요
+              먹고 싶은 것에 담았어요
             </span>
             <span className="mt-0.5 max-w-full truncate text-[11px] text-muted">
               {savedToast.name}
@@ -679,7 +679,7 @@ export function ImportRecipeFlow() {
                 <p className="mt-8 text-sm leading-relaxed text-muted">
                   다른 화면을 봐도 괜찮아요.
                   <br />
-                  다 되면 내 코스에 들어가 있어요.
+                  다 되면 먹고 싶은 것에 들어가 있어요.
                 </p>
               )}
             </main>

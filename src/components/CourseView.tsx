@@ -473,7 +473,7 @@ export function CourseView() {
               href="/"
               className="mt-5 rounded-xl bg-surface px-5 py-3 text-[15px] font-semibold text-foreground"
             >
-              내 코스로 가기
+              먹고 싶은 것 보기
             </Link>
           </div>
         ) : (

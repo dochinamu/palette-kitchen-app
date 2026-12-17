@@ -61,6 +61,12 @@ export interface CourseApiResponse {
   menus: CourseMenuSuggestion[];
 }
 
+/** 담은 것이 음식인지 가게인지. */
+export type WishKind = "food" | "place";
+
+/** 꺼내서 어떻게 먹었는지. cook: 해 먹기, order: 시켜 먹기, go: 가서 먹기. */
+export type EatenHow = "cook" | "order" | "go";
+
 export interface Recipe {
   id: string;
   user_id: string;
@@ -80,6 +86,10 @@ export interface Recipe {
   course_generated_at: string | null;
   course_saved_at?: string | null;
   course_saved_menus?: CourseSavedMenu[] | null;
+  kind?: WishKind;
+  wish_note?: string | null;
+  eaten_at?: string | null;
+  eaten_how?: EatenHow | null;
   created_at: string;
   updated_at: string | null;
 }

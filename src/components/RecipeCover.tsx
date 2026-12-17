@@ -54,6 +54,21 @@ export function RecipeCover({
           unoptimized
           className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
         />
+      ) : recipe.kind === "place" ? (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          className={`${iconClassName} text-point`}
+          aria-hidden="true"
+        >
+          <path
+            d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="9.5" r="2.5" stroke="currentColor" strokeWidth="1.6" />
+        </svg>
       ) : (
         <BowlIcon className={`${iconClassName} text-point`} />
       )}
